@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "username": "Alshahriar-07",
-  "generated_at": "2026-12-01T22:50:32Z",
+  "generated_at": "2026-12-03T03:59:35Z",
   "source": "github-graphql",
   "source_label": "GitHub GraphQL API",
   "sample": false,
   "range": {
-    "from": "2025-12-02",
-    "to": "2026-12-01"
+    "from": "2025-12-04",
+    "to": "2026-12-03"
   },
-  "total_contributions": 723,
-  "active_days": 231,
+  "total_contributions": 721,
+  "active_days": 229,
   "tracked_days": 365,
-  "avg_per_active_day": 3.13,
-  "current_streak": 4,
+  "avg_per_active_day": 3.15,
+  "current_streak": 0,
   "longest_streak": 28,
   "longest_streak_range": {
     "from": "2026-07-06",
@@ -35,17 +35,17 @@
     },
     "previous_month": "2026-11",
     "previous_total": 119,
-    "trend_previous_total": 1,
-    "trend_basis": "NOV 1-1",
+    "trend_previous_total": 11,
+    "trend_basis": "NOV 1-3",
     "partial": true,
-    "trend_pct": 100
+    "trend_pct": -82
   },
   "monthly": [
     {
       "month": "2025-12",
       "label": "DEC",
-      "total": 21,
-      "active_days": 16,
+      "total": 19,
+      "active_days": 14,
       "days_in_month": 31,
       "best_day": {
         "date": "2025-12-07",
@@ -186,16 +186,6 @@
     }
   ],
   "days": [
-    {
-      "date": "2025-12-02",
-      "count": 1,
-      "level": 1
-    },
-    {
-      "date": "2025-12-03",
-      "count": 1,
-      "level": 1
-    },
     {
       "date": "2025-12-04",
       "count": 1,
@@ -2010,6 +2000,16 @@
       "date": "2026-12-01",
       "count": 2,
       "level": 1
+    },
+    {
+      "date": "2026-12-02",
+      "count": 0,
+      "level": 0
+    },
+    {
+      "date": "2026-12-03",
+      "count": 0,
+      "level": 0
     }
   ]
 }
