@@ -94,8 +94,9 @@ class Doc:
     def style(self, css: str):
         self.css.append(css)
 
-    def text(self, x, y, s, size=13, font="sans", fill=C["text"], anchor="start",
-             spacing=0.0, extra="", cls=""):
+    def text_markup(self, x, y, s, size=13, font="sans", fill=C["text"], anchor="start",
+                    spacing=0.0, extra="", cls=""):
+        """Return the text element so callers can also place it in a clipPath."""
         self.chars.setdefault(font, set()).update(s)
         fam, weight, stack = FAMILY[font]
         attrs = (f'x="{x:.1f}" y="{y:.1f}" font-family="{fam}, {escape(stack)}" '
@@ -106,7 +107,11 @@ class Doc:
             attrs += f' letter-spacing="{spacing}"'
         if cls:
             attrs += f' class="{cls}"'
-        self.add(f"<text {attrs} {extra}>{escape(s)}</text>")
+        return f"<text {attrs} {extra}>{escape(s)}</text>"
+
+    def text(self, x, y, s, size=13, font="sans", fill=C["text"], anchor="start",
+             spacing=0.0, extra="", cls=""):
+        self.add(self.text_markup(x, y, s, size, font, fill, anchor, spacing, extra, cls))
 
     def panel(self, x=0.5, y=0.5, w=None, h=None, r=RADIUS, fill=C["card"], stroke=C["border"]):
         w = (self.w - 1) if w is None else w

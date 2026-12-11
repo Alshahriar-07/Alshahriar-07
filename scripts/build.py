@@ -204,6 +204,7 @@ class Builder:
             hs = {"public_repos": sum(1 for r in repos if not r.get("private")),
                   "last_push": max(pushes) if pushes else None}
         self.emit("hero", lambda m: panels.hero(cfg, hs, m), repos is not None)
+        self.emit("contact", lambda m: panels.contact(m))
         self.emit("capabilities", lambda m: panels.capabilities(cfg, self.index(), m))
         self.emit("stack", lambda m: panels.stack(cfg, self.icons, self.index(), m))
 
@@ -349,6 +350,7 @@ class Builder:
 
         # every tag is adjacent: no whitespace, so the slices read as one card
         card = [self.pic("hero", panels.hero_alt(self.cfg, hs)),
+                f'<a href="{panels.CONTACT_URL}">{self.pic("contact", panels.contact_alt())}</a>',
                 self.pic("capabilities", panels.capabilities_alt(self.cfg)),
                 self.pic("stack", panels.stack_alt(self.cfg)),
                 self.pic("projects-band", panels.projects_band_alt(self.cfg))]

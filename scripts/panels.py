@@ -69,30 +69,61 @@ def projects_band_alt(cfg: dict) -> str:
 
 
 # ------------------------------------------------------------------- hero
-HERO_D = dict(cx=636, cy=188, h=384,
-              nodes=[(270, 126, 78, 0), (340, 150, 88, 0), (55, 146, 72, 1),
-                     (200, 132, 68, 2), (150, 140, 80, 0)])
-HERO_M = dict(cx=210, cy=344, h=486,
-              nodes=[(270, 104, 60, 0), (340, 106, 64, 0), (55, 100, 56, 1),
-                     (200, 98, 54, 2), (155, 104, 56, 1)])
+# Two tilted elliptical orbits. Nodes are spaced 120 degrees apart on the outer
+# orbit and 180 on the inner one, so they stay evenly distributed while the
+# whole group drifts a few pixels with depth. Sizes are one base tile scaled by
+# depth: front larger, back smaller and dimmer.
+HERO_D = dict(
+    cx=660.0, cy=260.0, h=520, base=72, label=10.0,
+    orbits=((176.0, 140.0, -18.0), (118.0, 84.0, -18.0)),
+    nodes=((12, 0, 0.96, "below", "dr0"), (132, 0, 1.06, "below", "dr1"),
+           (252, 0, 0.92, "below", "dr2"), (100, 1, 1.05, "above", "dr1"),
+           (280, 1, 0.90, "below", "dr0")),
+)
+HERO_M = dict(
+    cx=210.0, cy=390.0, h=570, base=50, label=9.5,
+    orbits=((155.0, 100.0, -18.0), (104.0, 74.0, -18.0)),
+    nodes=((16, 0, 0.98, "below", "dr0"), (136, 0, 1.06, "below", "dr1"),
+           (256, 0, 0.92, "left", "dr2"), (108, 1, 1.05, "above", "dr1"),
+           (288, 1, 0.90, "below", "dr0")),
+)
 
 
-def _tile(d: Doc, cx: float, cy: float, size: float, icon: Path, label: str,
-          depth: int, delay: float):
-    op = (1.0, 0.94, 0.8)[depth]
-    edge = (0.13, 0.10, 0.08)[depth]
-    x, y = cx - size / 2, cy - size / 2
+def _orbit_point(geo: dict, orbit: int, angle: float):
+    rx, ry, tilt = geo["orbits"][orbit]
+    a, u = math.radians(tilt), math.radians(angle)
+    return (geo["cx"] + rx * math.cos(u) * math.cos(a) - ry * math.sin(u) * math.sin(a),
+            geo["cy"] + rx * math.cos(u) * math.sin(a) + ry * math.sin(u) * math.cos(a))
+
+
+def _tile(d: Doc, cx: float, cy: float, base: float, scale: float, icon: Path,
+          label: str, side: str, delay: float, drift: str, label_size: float,
+          colum: bool = False):
+    size = base * scale
+    op = 0.78 + 0.22 * max(0.0, min(1.0, (scale - 0.90) / 0.16))
+    x, y, half = cx - size / 2, cy - size / 2, size / 2
     rx = size * 0.22
-    d.add(f'<g class="flt" opacity="{op}" style="animation-delay:{delay:.2f}s">')
-    d.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{size}" height="{size}" rx="{rx:.1f}" '
-          f'fill="url(#tg)" stroke="#FFFFFF" stroke-opacity="{edge}"/>')
+    d.add(f'<g class="{drift}" opacity="{op:.2f}" style="animation-delay:{delay:.2f}s">')
+    d.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{size:.1f}" height="{size:.1f}" rx="{rx:.1f}" '
+          f'fill="url(#tg)" stroke="#FFFFFF" stroke-opacity=".13"/>')
     d.add(f'<line x1="{x + rx:.1f}" y1="{y + 0.5:.1f}" x2="{x + size - rx:.1f}" y2="{y + 0.5:.1f}" '
           f'stroke="#FFFFFF" stroke-opacity=".13"/>')
-    p = size * 0.17
+    # COLUM's source art is black on an opaque white square; inset it with extra
+    # padding so it reads as a small light plate inside the dark tile. The asset
+    # itself is never modified.
+    p = size * (0.20 if colum else 0.17)
+    clip = ' clip-path="url(#columclip)"' if colum else ""
     d.add(f'<image x="{x + p:.1f}" y="{y + p:.1f}" width="{size - 2 * p:.1f}" '
-          f'height="{size - 2 * p:.1f}" preserveAspectRatio="xMidYMid meet" '
+          f'height="{size - 2 * p:.1f}" preserveAspectRatio="xMidYMid meet"{clip} '
           f'href="{png_data_uri(icon)}"/>')
-    d.text(cx, y + size + 16, label, 10.5, "mono", C["text2"], anchor="middle")
+    if side == "below":
+        d.text(cx, cy + half + label_size + 5, label, label_size, "mono", C["text2"], anchor="middle")
+    elif side == "above":
+        d.text(cx, cy - half - 6, label, label_size, "mono", C["text2"], anchor="middle")
+    elif side == "right":
+        d.text(cx + half + 5, cy + label_size * 0.34, label, label_size, "mono", C["text2"])
+    else:
+        d.text(cx - half - 5, cy + label_size * 0.34, label, label_size, "mono", C["text2"], anchor="end")
     d.add("</g>")
 
 
@@ -107,7 +138,8 @@ def _hero_readout(cfg: dict, hs: dict) -> str:
 
 def hero_alt(cfg: dict, hs: dict) -> str:
     return ("I turn ideas into shipped software. "
-            + cfg.get("tagline", "") + ". " + _hero_readout(cfg, hs) + ". Constellation: "
+            + cfg.get("tagline", "") + ". " + _hero_readout(cfg, hs) + ". "
+            + f"{len(cfg['projects'])} project tiles orbit a glowing core labelled SHIP: "
             + ", ".join(p["name"] for p in cfg["projects"]) + ".")
 
 
@@ -118,70 +150,160 @@ def hero(cfg: dict, hs: dict, mobile: bool = False) -> str:
     cx, cy = geo["cx"], geo["cy"]
     readout = _hero_readout(cfg, hs)
     desc = hero_alt(cfg, hs)
+    l1, l2 = cfg["headline"]
+    l1_size, l2_size = (30, 30) if mobile else (46, 46)
+    l1_sp, l2_sp = (-0.9, -0.9) if mobile else (-1.6, -1.6)
+    l1_y, l2_y = (76, 108) if mobile else (112, 160)
+    nodes = []
+    for p, (angle, orbit, scale, side, drift) in zip(projects, geo["nodes"]):
+        x, y = _orbit_point(geo, orbit, angle)
+        nodes.append(dict(p=p, x=x, y=y, size=geo["base"] * scale, scale=scale,
+                          side=side, drift=drift))
+
     d = Doc(w, h, "I turn ideas into shipped software.", desc)
     _frame(d, "top")
+    colum = next((n for n in nodes if n["p"]["key"] == "colum"), None)
+    colum_clip = ""
+    if colum:
+        cs, cp = colum["size"], colum["size"] * 0.20
+        colum_clip = (f'<clipPath id="columclip"><rect x="{colum["x"] - cs / 2 + cp:.1f}" '
+                      f'y="{colum["y"] - cs / 2 + cp:.1f}" width="{cs - 2 * cp:.1f}" '
+                      f'height="{cs - 2 * cp:.1f}" rx="{cs * 0.11:.1f}"/></clipPath>')
     d.add('<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">'
           '<stop offset="0" stop-color="#1D1D1D"/><stop offset="1" stop-color="#0A0A0A"/>'
-          '</linearGradient><radialGradient id="cg">'
-          '<stop offset="0" stop-color="#FFFFFF" stop-opacity=".20"/>'
-          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>')
+          '</linearGradient>'
+          '<radialGradient id="cg"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".22"/>'
+          '<stop offset=".45" stop-color="#FFFFFF" stop-opacity=".08"/>'
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>'
+          '<pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">'
+          '<circle cx="1" cy="1" r=".75" fill="#FFFFFF" fill-opacity=".045"/></pattern>'
+          '<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0">'
+          '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".32" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".5" stop-color="#FFFFFF" stop-opacity=".9"/>'
+          '<stop offset=".68" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'
+          f'<clipPath id="l2clip">{d.text_markup(pad, l2_y, l2, l2_size, "sans-semi", spacing=l2_sp)}</clipPath>'
+          f'{colum_clip}</defs>')
+    d.add(f'<rect x="0" y="0" width="{w}" height="{h}" fill="url(#dots)"/>')
+    for rx, ry, tilt in geo["orbits"]:
+        d.add(f'<g transform="rotate({tilt} {cx} {cy})" fill="none" stroke="#FFFFFF" '
+              f'stroke-opacity=".13"><ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" '
+              f'stroke-dasharray="3 6"/></g>')
 
-    pulses = []
-    for i, (ang, rad, size, depth) in enumerate(geo["nodes"][:len(projects)]):
-        nx = cx + rad * math.cos(math.radians(ang))
-        ny = cy + rad * math.sin(math.radians(ang))
-        ux, uy = nx - cx, ny - cy
+    pulse_css = []
+    for i, n in enumerate(nodes):
+        ux, uy = n["x"] - cx, n["y"] - cy
         dist = math.hypot(ux, uy)
-        gap = 24 + size / 2 + 6
-        x1, y1 = cx + ux / dist * 24, cy + uy / dist * 24
-        x2, y2 = cx + ux / dist * (dist - size / 2 - 5), cy + uy / dist * (dist - size / 2 - 5)
-        d.add(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-              f'stroke="#2A2A2A" stroke-width="1"/>')
-        travel = dist - gap
-        dur = 5.4 + (i % 5) * 0.7
-        delay = i * 1.1
-        pulses.append(f"@keyframes p{i}{{0%{{transform:translate(0,0);opacity:0}}"
-                      f"10%{{opacity:.9}}65%{{opacity:.8}}"
-                      f"100%{{transform:translate({ux / dist * travel:.1f}px,"
-                      f"{uy / dist * travel:.1f}px);opacity:0}}}}"
-                      f".p{i}{{animation:p{i} {dur:.1f}s linear {delay:.1f}s infinite}}")
-    d.style(FLOAT + ".flt{animation:flt 7s ease-in-out infinite}" + "".join(pulses))
+        start, end = 36.0, max(38.0, dist - n["size"] / 2 - 7)
+        dx, dy = ux / dist * (end - start), uy / dist * (end - start)
+        pulse_css.append(
+            f"@keyframes pl{i}{{0%{{transform:translate(0,0);opacity:0}}"
+            f"2%{{opacity:.95}}14%{{transform:translate({dx:.1f}px,{dy:.1f}px);opacity:0}}"
+            f"100%{{transform:translate({dx:.1f}px,{dy:.1f}px);opacity:0}}}}"
+            f".pl{i}{{animation:pl{i} 7s linear {i * 1.1:.1f}s infinite}}")
+    d.style(
+        "@keyframes hla{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}"
+        "@keyframes hlb{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}"
+        ".hla{animation:hla .9s cubic-bezier(.22,.61,.36,1) .05s backwards}"
+        ".hlb{animation:hlb .9s cubic-bezier(.22,.61,.36,1) .22s backwards}"
+        "@keyframes swp{0%,54%{transform:translateX(0)}80%,100%{transform:translateX(1040px)}}"
+        ".swp{animation:swp 10s ease-in-out infinite}"
+        "@keyframes dr0{0%,100%{transform:translate(0,0)}50%{transform:translate(-2.5px,2px)}}"
+        "@keyframes dr1{0%,100%{transform:translate(0,0)}50%{transform:translate(2px,-2px)}}"
+        "@keyframes dr2{0%,100%{transform:translate(0,0)}50%{transform:translate(2.5px,2px)}}"
+        ".dr0{animation:dr0 9s ease-in-out infinite}"
+        ".dr1{animation:dr1 11s ease-in-out infinite}"
+        ".dr2{animation:dr2 10s ease-in-out infinite}"
+        "@keyframes glow{0%,100%{opacity:.72}50%{opacity:1}}"
+        ".glow{animation:glow 7s ease-in-out infinite}" + "".join(pulse_css))
 
-    # core
-    d.add(f'<circle cx="{cx}" cy="{cy}" r="46" fill="url(#cg)"/>')
-    d.add(f'<circle cx="{cx}" cy="{cy}" r="21" fill="{C["card"]}" stroke="#2E2E2E"/>')
-    d.add(f'<circle cx="{cx}" cy="{cy}" r="5" fill="{C["text"]}"/>')
+    # soft glow and luminous core
+    d.add(f'<circle class="glow" cx="{cx}" cy="{cy}" r="170" fill="url(#cg)"/>')
+    d.add(f'<circle cx="{cx}" cy="{cy}" r="34" fill="#FFFFFF" fill-opacity=".05"/>')
+    d.add(f'<circle cx="{cx}" cy="{cy}" r="26" fill="#FFFFFF"/>')
+    d.add(f'<circle cx="{cx}" cy="{cy}" r="31" fill="none" stroke="#FFFFFF" stroke-opacity=".22"/>')
 
-    for i, p in enumerate(projects[:len(geo["nodes"])]):
-        ang, rad, size, depth = geo["nodes"][i]
-        nx = cx + rad * math.cos(math.radians(ang))
-        ny = cy + rad * math.sin(math.radians(ang))
-        _tile(d, nx, ny, size, ROOT / p["icon"], p["name"], depth, (i % 5) * 0.6)
+    for i, n in enumerate(nodes):
+        _tile(d, n["x"], n["y"], geo["base"], n["scale"], ROOT / n["p"]["icon"],
+              n["p"]["name"], n["side"], (i % 5) * 0.4, n["drift"], geo["label"],
+              colum=n["p"]["key"] == "colum")
+    for i, n in enumerate(nodes):
+        d.add(f'<g class="pl{i}" opacity="0"><circle cx="{cx}" cy="{cy}" r="5.5" '
+              f'fill="#FFFFFF" opacity=".16"/><circle cx="{cx}" cy="{cy}" r="2.2" '
+              f'fill="#FFFFFF"/></g>')
 
-    for i, (ang, rad, size, depth) in enumerate(geo["nodes"][:len(projects)]):
-        nx = cx + rad * math.cos(math.radians(ang))
-        ny = cy + rad * math.sin(math.radians(ang))
-        d.add(f'<circle class="p{i}" cx="{nx:.1f}" cy="{ny:.1f}" r="2.2" fill="#FFFFFF"/>')
+    d.text(cx, cy + 3.5, "SHIP", 9.5, "mono", "#050505", anchor="middle", spacing=1.5)
 
-    l1, l2 = cfg["headline"]
     parts = [s.strip() for s in cfg.get("tagline", "").split("\u00b7") if s.strip()]
-    if mobile:  # one tagline item per line: no orphan words
+    # headline: two independent reveals; the second line also carries a slow
+    # light sweep, clipped to its glyphs. Both are visible without animation.
+    d.text(pad, l1_y, l1, l1_size, "sans-semi", C["text"], spacing=l1_sp, cls="hla")
+    d.text(pad, l2_y, l2, l2_size, "sans-semi", "#EDEDED", spacing=l2_sp, cls="hlb")
+    d.add(f'<g clip-path="url(#l2clip)"><rect class="swp" x="{pad - 320}" y="{l2_y - 44}" '
+          f'width="300" height="64" fill="url(#sheen)"/></g>')
+
+    if mobile:
         tag = [p for part in parts for p in wrap(part, 10.5, w - 2 * pad, "mono")]
-        d.text(pad, 76, l1, 30, "sans-semi", spacing=-0.9)
-        d.text(pad, 108, l2, 30, "sans-semi", spacing=-0.9)
         ty = 138
         for t in tag:
             d.text(pad, ty, t, 10.5, "mono", C["text2"]); ty += 16
         d.text(pad, ty + 14, readout, 10, "mono", C["muted"])
     else:
         tag = wrap(" \u00b7 ".join(parts), 10.5, 460, "mono")
-        d.text(pad, 112, l1, 46, "sans-semi", spacing=-1.6)
-        d.text(pad, 160, l2, 46, "sans-semi", spacing=-1.6)
         ty = 198
         for t in tag:
             d.text(pad, ty, t, 10.5, "mono", C["text2"]); ty += 16
         d.add(f'<line x1="{pad}" y1="242.5" x2="{pad + 372}" y2="242.5" stroke="{C["border"]}"/>')
         d.text(pad, 266, readout, 10.5, "mono", C["muted"])
+    return d.render()
+
+
+# ---------------------------------------------------------------- contact
+CONTACT_URL = "https://alshahriarsowan.runs-on.dev/contact"
+
+
+def contact_alt() -> str:
+    return "Contact me. Opens the contact page."
+
+
+def contact(mobile: bool = False) -> str:
+    """A separate linked slice: links inside an SVG used as an <img> do not
+    work, so the README wraps this whole slice in the anchor instead."""
+    w, pad = (MW, MPAD) if mobile else (W, PAD)
+    h = 64 if mobile else 72
+    pill_h = 40 if mobile else 44
+    d = Doc(w, h, "Contact me", contact_alt())
+    _frame(d, "middle")
+    tw = text_width("Contact me", 13.5, "sans-semi")
+    pill_w = tw + (18 if mobile else 22) * 2 + 16
+    x, y = pad, (h - pill_h) / 2
+    d.style("@keyframes swn{0%,52%{transform:translateX(0)}78%,100%{transform:translateX(430px)}}"
+            ".swn{animation:swn 9s ease-in-out infinite}")
+    d.add('<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">'
+          '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDEDED"/>'
+          '</linearGradient>'
+          '<linearGradient id="sg" x1="0" y1="0" x2="1" y2="0">'
+          '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".5" stop-color="#FFFFFF" stop-opacity=".95"/>'
+          '<stop offset=".58" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'
+          f'<clipPath id="pill"><rect x="{x}" y="{y}" width="{pill_w:.1f}" height="{pill_h}" '
+          f'rx="{pill_h / 2}"/></clipPath></defs>')
+    d.add(f'<rect x="{x}" y="{y + 2}" width="{pill_w:.1f}" height="{pill_h}" rx="{pill_h / 2}" '
+          f'fill="#FFFFFF" fill-opacity=".06"/>')
+    d.add(f'<rect x="{x}" y="{y}" width="{pill_w:.1f}" height="{pill_h}" rx="{pill_h / 2}" '
+          f'fill="url(#pg)"/>')
+    d.add(f'<g clip-path="url(#pill)"><rect class="swn" x="{x - 150}" y="{y}" width="140" '
+          f'height="{pill_h}" fill="url(#sg)"/></g>')
+    d.text(x + (18 if mobile else 22), y + pill_h / 2 + 4.8, "Contact me", 13.5,
+           "sans-semi", "#050505")
+    ax = x + (18 if mobile else 22) + tw + 7
+    ay = y + pill_h / 2
+    d.add(f'<path d="M{ax:.1f} {ay:.1f}H{ax + 13:.1f}M{ax + 8:.1f} {ay - 4:.1f}'
+          f'L{ax + 13:.1f} {ay:.1f}L{ax + 8:.1f} {ay + 4:.1f}" fill="none" '
+          f'stroke="#050505" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>')
     return d.render()
 
 
@@ -219,7 +341,9 @@ def capabilities(cfg: dict, index: str, mobile: bool = False) -> str:
             f"92%,100%{{transform:translateX({travel:.0f}px);opacity:0}}}}"
             f".sig{{animation:sig {period}s {EASE} infinite}}"
             "@keyframes lit{0%,100%{fill:#0D0D0D}4%,14%{fill:#FFFFFF}24%{fill:#0D0D0D}}"
-            f".lit{{animation:lit {period}s linear infinite}}")
+            f".lit{{animation:lit {period}s linear infinite}}"
+            "@keyframes stg{0%,100%{fill:#A1A1AA}4%,14%{fill:#FFFFFF}24%{fill:#A1A1AA}}"
+            f".stg{{animation:stg {period}s linear infinite}}")
     d.add(f'<line x1="{nodes[0]}" y1="{line_y}" x2="{W - pad}" y2="{line_y}" '
           f'stroke="{C["border"]}" stroke-width="1.5"/>')
     for i, c in enumerate(caps):
@@ -242,7 +366,9 @@ def capabilities(cfg: dict, index: str, mobile: bool = False) -> str:
                   f'fill="{C["card"]}" transform="rotate(45 {nodes[i]} {line_y})"/>')
         tx = x + 18
         d.text(tx + 18, line_y + 4, f"0{i + 1}", 10.5, "mono", C["text"] if f else C["text2"])
-        d.text(tx, top + 32, c["title"], 21 if f else 16.5, "sans-semi", spacing=-0.4)
+        d.text(tx, top + 32, c["title"], 21 if f else 16.5, "sans-semi",
+               C["text"] if f else C["text2"], spacing=-0.4,
+               cls="" if f else "stg", extra=f'style="animation-delay:{delay:.2f}s"')
         ty = top + 60
         for part in wrapped[i]:
             d.text(tx, ty, part, 12.5, "sans", C["text"] if f else C["text2"])
@@ -269,7 +395,9 @@ def _cap_mobile(caps, desc, period, index):
     d.style(f"@keyframes sig{{0%{{transform:translateY(0);opacity:1}}"
             f"80%{{transform:translateY({travel:.0f}px);opacity:1}}"
             f"92%,100%{{transform:translateY({travel:.0f}px);opacity:0}}}}"
-            f".sig{{animation:sig {period}s {EASE} infinite}}")
+            f".sig{{animation:sig {period}s {EASE} infinite}}"
+            "@keyframes stg{0%,100%{fill:#A1A1AA}4%,14%{fill:#FFFFFF}24%{fill:#A1A1AA}}"
+            f".stg{{animation:stg {period}s linear infinite}}")
     d.add(f'<line x1="{lx}" y1="{mids[0]}" x2="{lx}" y2="{mids[-1]}" '
           f'stroke="{C["border"]}" stroke-width="1.5"/>')
     for i, (c, (by, bh, lines)) in enumerate(zip(caps, blocks)):
@@ -283,7 +411,10 @@ def _cap_mobile(caps, desc, period, index):
               f'fill="{C["text"] if f else C["card"]}" stroke="{C["text"] if f else C["text2"]}" '
               f'transform="rotate(45 {lx} {mids[i]})"/>')
         tx = lx + 24
-        d.text(tx, by + 24, c["title"], 18 if f else 15.5, "sans-semi")
+        delay = ((mids[i] - mids[0]) / travel * period * 0.8) if travel else 0.0
+        d.text(tx, by + 24, c["title"], 18 if f else 15.5, "sans-semi",
+               C["text"] if f else C["text2"], cls="" if f else "stg",
+               extra=f'style="animation-delay:{delay:.2f}s"')
         d.text(MW - pad - 10, by + 23, f"0{i + 1}", 10.5, "mono",
                C["text"] if f else C["text2"], anchor="end")
         ty = by + 44
@@ -301,7 +432,7 @@ def _lum(h):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def _chip(d: Doc, x, y, name, icons):
+def _chip(d: Doc, x, y, name, icons, delay: float = 0.0):
     ic = icons.get(name)
     tw = text_width(name, 12.5)
     w = (36 if ic else 15) + tw + 14
@@ -309,8 +440,9 @@ def _chip(d: Doc, x, y, name, icons):
           f'stroke="{C["border"]}"/>')
     if ic:
         fill = "#FFFFFF" if _lum(ic["hex"]) < 0.18 else f'#{ic["hex"]}'
-        d.add(f'<svg x="{x + 11}" y="{y + 7}" width="17" height="17" viewBox="0 0 24 24">'
-              f'<path fill="{fill}" d="{ic["path"]}"/></svg>')
+        d.add(f'<g class="fl" style="animation-delay:{delay:.2f}s">'
+              f'<svg x="{x + 11}" y="{y + 7}" width="17" height="17" viewBox="0 0 24 24">'
+              f'<path fill="{fill}" d="{ic["path"]}"/></svg></g>')
         d.text(x + 36, y + 20.5, name, 12.5, "sans", C["text"])
     else:  # no official icon: plain text chip, no invented glyph
         d.text(x + 15, y + 20.5, name, 12.5, "sans", C["text"])
@@ -346,6 +478,8 @@ def stack(cfg: dict, icons: dict, index: str, mobile: bool = False) -> str:
     d = Doc(w, H, "Tech stack", desc)
     _frame(d, "middle")
     _header(d, index, "Tech stack", "" if mobile else f"{sum(len(g['items']) for g in groups)} tools, 4 groups", pad)
+    d.style("@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}"
+            ".fl{animation:fl 6s ease-in-out infinite}")
     for gi, (g, gy, items) in enumerate(rows):
         if mobile:
             d.text(pad, gy - 8, g["group"].lower(), 10.5, "mono", C["text2"])
@@ -354,13 +488,13 @@ def stack(cfg: dict, icons: dict, index: str, mobile: bool = False) -> str:
             if gi:
                 d.add(f'<line x1="{pad}" y1="{gy - 7.5}" x2="{w - pad}" y2="{gy - 7.5}" '
                       f'stroke="{C["border"]}" stroke-dasharray="2 4"/>')
-        for x, iy, name in items:
-            _chip(d, x, iy, name, icons)
+        for ii, (x, iy, name) in enumerate(items):
+            _chip(d, x, iy, name, icons, (gi * 4 + ii) * 0.22)
     return d.render()
 
 
 # --------------------------------------------------------------- projects
-def _card_frame(d: Doc, col: int):
+def _card_frame(d: Doc, col: int, phase: float = 0.0):
     """col 0 = left column (left edge only), col 1 = right column (left edge is
     the divider, plus the card's right edge)."""
     w, h = d.w, d.h
@@ -370,6 +504,15 @@ def _card_frame(d: Doc, col: int):
         path += f"M{w - 0.5} 0V{h}"
     d.add(f'<path d="{path}" fill="none" stroke="{C["border"]}"/>')
     d.add(f'<line x1="0" y1="0.5" x2="{w}" y2="0.5" stroke="{C["border"]}"/>')
+    # one short light travels around the card, then fades before it restarts
+    r = 8.0
+    per = 2 * ((w - 2) + (h - 2)) - 8 * r + 2 * math.pi * r
+    d.style(f"@keyframes edg{{0%{{stroke-dashoffset:0;opacity:0}}3%{{opacity:.55}}"
+            f"88%{{opacity:.45}}96%,100%{{stroke-dashoffset:-{per + 50:.0f}px;opacity:0}}}}"
+            f".edge{{opacity:0;animation:edg 15s linear infinite;animation-delay:-{phase:.1f}s}}")
+    d.add(f'<rect class="edge" x="1" y="1" width="{w - 2}" height="{h - 2}" rx="{r}" '
+          f'fill="none" stroke="#FFFFFF" stroke-opacity=".6" stroke-width="1.2" '
+          f'stroke-dasharray="50 {per:.0f}" stroke-linecap="round"/>')
 
 
 def _fit(s: str, size: float, width: float, font: str = "mono") -> str:
@@ -410,7 +553,8 @@ def project_card(p: dict, meta: dict, mobile: bool, col: int, height: int) -> st
     w = CARD_MW if mobile else CARD_W
     icon = 30 if mobile else 52
     d = Doc(w, height, p["name"], project_alt(p, meta))
-    _card_frame(d, col)
+    phase = (sum(ord(c) for c in p["key"]) % 9) * 1.4
+    _card_frame(d, col, phase)
     d.add(f'<rect x="{pad}" y="{pad}" width="{icon}" height="{icon}" rx="{9 if mobile else 13}" '
           f'fill="{C["base"]}" stroke="{C["border"]}"/>')
     ip = max(3, icon // 10)
@@ -441,7 +585,7 @@ def project_card(p: dict, meta: dict, mobile: bool, col: int, height: int) -> st
 def project_filler(text: str, mobile: bool, col: int, height: int) -> str:
     w = CARD_MW if mobile else CARD_W
     d = Doc(w, height, "More on GitHub", text)
-    _card_frame(d, col)
+    _card_frame(d, col, 1.7)
     pad = 12 if mobile else 20
     lines = wrap(text, 10 if mobile else 11, w - 2 * pad, "mono")
     ty = height / 2 - (len(lines) - 1) * 7
@@ -637,6 +781,9 @@ def activity(a: dict, rows: list[dict], index: str, mobile: bool = False) -> str
     d = Doc(w, H, "Activity", desc)
     _frame(d, "bottom")
     _header(d, index, "Activity", "" if mobile else "public GitHub data", pad)
+    d.style("@keyframes act{from{opacity:0;transform:translateY(7px)}"
+            "to{opacity:1;transform:translateY(0)}}"
+            ".act{animation:act .55s cubic-bezier(.22,.61,.36,1) backwards}")
     for i, (label, val, note) in enumerate(tiles):
         r, c = divmod(i, cols)
         x, y = pad + c * cw, t0 + r * ch
@@ -649,7 +796,8 @@ def activity(a: dict, rows: list[dict], index: str, mobile: bool = False) -> str
         ix = x + (0 if c == 0 else 16)
         d.text(ix, y + 20, label, 10, "mono", C["text2"])
         d.text(ix, y + 48, fmt_int(val), 23, "sans-semi",
-               C["text"] if val is not None else C["text2"], spacing=-0.5)
+               C["text"] if val is not None else C["text2"], spacing=-0.5,
+               cls="act", extra=f'style="animation-delay:{i * .06:.2f}s"')
         d.text(ix, y + 63, note, 9, "mono", C["muted"])
     colx = [pad, 200, 280, w - pad] if mobile else [pad, 400, 556, w - pad]
     d.add(f'<rect x="{pad}" y="{table_y - 4}" width="{w - 2 * pad}" height="26" fill="{C["raised"]}"/>')
@@ -660,9 +808,11 @@ def activity(a: dict, rows: list[dict], index: str, mobile: bool = False) -> str
         y = table_y + 46 + i * 30
         d.text(colx[0] + 10, y, r["name"], 12.5, "sans-semi")
         d.text(colx[1], y, fmt_int(r["commits"]), 12, "mono",
-               C["text"] if r["commits"] is not None else C["text2"])
+               C["text"] if r["commits"] is not None else C["text2"],
+               cls="act", extra=f'style="animation-delay:{.4 + i * .08:.2f}s"')
         d.text(colx[2], y, fmt_int(r["stars"]), 12, "mono",
-               C["text"] if r["stars"] is not None else C["text2"])
+               C["text"] if r["stars"] is not None else C["text2"],
+               cls="act", extra=f'style="animation-delay:{.48 + i * .08:.2f}s"')
         d.text(colx[3] - 10, y, r["pushed"] or "N/A", 12, "mono", C["text2"], anchor="end")
         d.add(f'<line x1="{pad}" y1="{y + 12}" x2="{w - pad}" y2="{y + 12}" '
               f'stroke="{C["border"]}" stroke-opacity=".6"/>')
