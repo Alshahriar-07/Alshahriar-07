@@ -22,6 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import hero
 import panels
 from github_api import GitHub, GitHubError
 from svgkit import fmt_int, wrap, write_svg
@@ -123,6 +124,32 @@ class Builder:
             self.failed.append(name)
             return None
 
+    def emit_hero(self, hs: dict, ok: bool = True) -> None:
+        """Render the animated hero, or keep the last good WebP set."""
+        self.expected.append("hero")
+        names = ("hero.webp", "hero-mobile.webp",
+                 "hero-static.webp", "hero-mobile-static.webp")
+        if not ok:
+            log.error("hero: repository data unavailable; keeping last good hero")
+            self.failed.append("hero")
+            self.missing.extend(n for n in names if not (self.out / n).exists())
+            return
+        try:
+            report = hero.render_assets(self.out, hs)
+        except Exception:
+            log.exception("hero: render failed; keeping last good files")
+            self.failed.append("hero")
+            self.missing.extend(n for n in names if not (self.out / n).exists())
+            return
+        if report.get("skipped"):
+            log.info("hero: unchanged (%s repos, %s projects)",
+                     hs.get("public_repos"), hs.get("projects"))
+        else:
+            log.info("hero: rendered %s frames at %s fps (desktop %s, mobile %s)",
+                     report.get("frames"), report.get("fps"),
+                     report.get("desktop", {}).get("bytes"),
+                     report.get("mobile", {}).get("bytes"))
+
     # ------------------------------------------------------------- data
     def fetch_repos(self):
         repos = self.gh.paginate(f"/users/{self.user}/repos", type="owner", sort="pushed")
@@ -196,9 +223,7 @@ class Builder:
                   "last_push": max(pushes) if pushes else None}
             self.stats["project_count"] = len(own)
 
-        self.emit("hero", lambda m: panels.hero(cfg, hs, m),
-                  repos is not None and len(own) > 0)
-        self.emit("contact", lambda m: panels.contact(m))
+        self.emit_hero(hs, repos is not None and len(own) > 0)
         self.emit("workflow", lambda m: panels.workflow(cfg, m))
         self.emit("stack", lambda m: panels.stack(cfg, self.icons, m))
 
@@ -329,8 +354,7 @@ class Builder:
             log.info("backed up original README to %s", backup.name)
 
         # every tag is adjacent: no whitespace, so the slices read as one card
-        card = [self.pic("hero", panels.hero_alt(self.cfg, hs)),
-                f'<a href="{panels.CONTACT_URL}">{self.pic("contact", panels.contact_alt())}</a>',
+        card = [hero.hero_pic(hero.hero_alt(self.cfg, hs)),
                 self.pic("workflow", panels.workflow_alt(self.cfg)),
                 self.pic("stack", panels.stack_alt(self.cfg)),
                 self.pic("projects-band", panels.band_alt("Featured Projects", self.cfg))]

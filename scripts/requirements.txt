@@ -1,3 +1,5 @@
 requests>=2.31,<3
 fonttools>=4.47,<5
 brotli>=1.1,<2
+Pillow>=10.2,<14
+numpy>=1.26,<3

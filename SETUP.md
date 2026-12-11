@@ -56,6 +56,7 @@ slice has no file at all.
 | Stars / forks received | Sum over public non-fork repos |
 
 ## Credits
+Holographic globe land outlines: Natural Earth 1:110m land, public domain, simplified (see `scripts/data/WORLD_LAND_SOURCE.md`).
 Tech icons: Simple Icons (CC0, see `scripts/data/SIMPLE_ICONS_LICENSE.md`).
 Font: Geist and Geist Mono (SIL OFL, see `scripts/fonts/GEIST_LICENSE.txt`), embedded as subsets.
 Project icons: taken from each project's own repo (`assets/icon.png` / `assets/logo.png`; `assets/icon-256.png` for COLUM). A project whose icon file is missing fails the build instead of being dropped.

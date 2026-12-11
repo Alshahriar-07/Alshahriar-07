@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "code": "9db3e0c7f9c3760a42bcc05b15d08e07a2bf4412ae74400e89580da376076607",
+  "public_repos": 49,
+  "projects": 42,
+  "frames": 120,
+  "fps": 10,
+  "duration_ms": 12000,
+  "desktop": {
+    "width": 880,
+    "height": 360,
+    "quality": 84,
+    "bytes": 1647350,
+    "static_bytes": 29284
+  },
+  "mobile": {
+    "width": 420,
+    "height": 600,
+    "quality": 84,
+    "bytes": 1391472,
+    "static_bytes": 25086
+  }
+}
