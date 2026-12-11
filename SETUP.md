@@ -16,10 +16,11 @@ Repo → Settings → Actions → General → Workflow permissions →
 "Read and write permissions" → Save.
 
 ## 3. First run
-Actions → "Refresh profile dashboard" → Run workflow. After it finishes, the
-contributions, languages and activity panels contain real data (until then they
-show N/A). It then runs daily at 08:23 Dhaka time and commits only when
-something changed.
+Actions → "Refresh profile dashboard" → Run workflow. It then runs daily at
+08:23 Dhaka time, and again whenever `scripts/**` or the workflow file is pushed.
+A build that cannot fetch a figure **fails the run and commits nothing**: a
+placeholder is never written and `N/A` never reaches the README. Numbers are
+printed in the Build panels log and written to `assets/generated/stats.json`.
 
 ## 4. Secrets
 None are required: the built-in `GITHUB_TOKEN` can read public REST, Search and
@@ -31,12 +32,14 @@ Never commit a token.
 ## Local preview
 ```
 pip install -r scripts/requirements.txt
-GH_TOKEN=<read-only token> python scripts/build.py   # real data
-python scripts/build.py --offline                    # static panels only, no network
+GH_TOKEN=<read-only token> python scripts/build.py   # real data (GraphQL needs a token)
+python scripts/build.py --offline                    # design slices only, into .preview/
 ```
+Exit codes: `0` built, `1` a slice failed but its previous file was kept, `2` a
+slice has no file at all.
 
 ## Editing content
-- Headline, projects, capabilities and stack: `scripts/config.json`
+- Headline, tagline, projects, capabilities and stack: `scripts/config.json`
 - README layout: `scripts/readme_template.md` (README.md is regenerated)
 - `assets/generated/` is owned by the automation and is overwritten.
 - `assets/generated/stats.json` records every number shown and its API source.
@@ -54,5 +57,5 @@ python scripts/build.py --offline                    # static panels only, no ne
 ## Credits
 Tech icons: Simple Icons (CC0, see `scripts/data/SIMPLE_ICONS_LICENSE.md`).
 Font: Geist and Geist Mono (SIL OFL, see `scripts/fonts/GEIST_LICENSE.txt`), embedded as subsets.
-Project icons: taken from each project's own repo (`assets/icon.png`, or `assets/logo.png` for Seed Code CLI).
+Project icons: taken from each project's own repo (`assets/icon.png` / `assets/logo.png`; `assets/icon-256.png` for COLUM). A project whose icon file is missing fails the build instead of being dropped.
 OpenAI API, VPS and Cloudflare R2 have no icon in Simple Icons, so they show a text mark.

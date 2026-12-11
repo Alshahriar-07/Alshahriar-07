@@ -1,3 +1,6 @@
 __pycache__/
 *.svg.tmp
 .env
+
+# local render previews (scripts/build.py --offline, manual harness)
+.preview/

@@ -3,6 +3,13 @@ name: Refresh profile dashboard
 on:
   schedule:
     - cron: "23 2 * * *"   # daily, 08:23 Dhaka time
+  # rebuild whenever the pipeline itself changes (this block used to sit under
+  # jobs, which made the whole workflow file invalid: it never ran at all)
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/profile-dashboard.yml"
   workflow_dispatch:
 
 permissions:
@@ -30,13 +37,14 @@ jobs:
 
       - name: Build panels
         id: build
-        continue-on-error: true   # failed sections keep their last good SVG
+        continue-on-error: true   # keep building, then report the failure below
         env:
           # Optional read-only token; falls back to the built-in GITHUB_TOKEN.
           GH_TOKEN: ${{ secrets.PROFILE_READ_TOKEN || secrets.GITHUB_TOKEN }}
         run: python scripts/build.py
 
       - name: Commit real changes only
+        if: steps.build.outcome == 'success'
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -48,12 +56,8 @@ jobs:
             git push
           fi
 
-      - name: Report section errors
+      - name: Fail when data was missing
         if: steps.build.outcome == 'failure'
         run: |
-          echo "::warning::One or more sections failed; their previous SVGs were kept. See the Build panels log."
-  push:
-    branches: [main]
-    paths:
-      - "scripts/**"
-      - ".github/workflows/profile-dashboard.yml"
+          echo "::error::Build reported missing data. Nothing was committed, no placeholder was written. See the Build panels log."
+          exit 1

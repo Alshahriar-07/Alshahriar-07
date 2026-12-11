@@ -5,6 +5,7 @@
     "I turn ideas into",
     "shipped software."
   ],
+  "tagline": "AI-assisted engineering · multi-agent workflows · premium UI/UX",
   "projects": [
     {
       "key": "owlguard",
@@ -47,6 +48,34 @@
       "live": "https://musophone.vercel.app",
       "icon": "data/icon_musophone.png",
       "icon_source": "github.com/Alshahriar-07/Musophone/blob/main/assets/icon.png"
+    },
+    {
+      "key": "seedcode-chat",
+      "repo": "seedcode-chat",
+      "name": "SeedCode Chat",
+      "description": "Modern AI chat bot powered by OpenRouter and freemodel.dev — fast, minimal, built for everyday use.",
+      "tags": [
+        "JavaScript",
+        "OpenRouter",
+        "Vercel"
+      ],
+      "live": "https://seedcode-chat.vercel.app",
+      "icon": "data/icon_seedcode-chat.png",
+      "icon_source": "github.com/Alshahriar-07/seedcode-chat/blob/main/assets/logo.png"
+    },
+    {
+      "key": "colum",
+      "repo": "COLUM",
+      "name": "COLUM",
+      "description": "Windows control layer: an AI that plans, asks permission and executes real actions through validated tools.",
+      "tags": [
+        "Python",
+        "FastAPI",
+        "AI agents"
+      ],
+      "live": null,
+      "icon": "data/icon_colum.png",
+      "icon_source": "github.com/Alshahriar-07/COLUM/blob/main/assets/icon-256.png"
     }
   ],
   "more_builds_candidates": [
