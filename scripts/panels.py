@@ -71,9 +71,107 @@ def hero_alt(cfg: dict, hs: dict) -> str:
     return " ".join(bits)
 
 
+def _console(d: Doc, x: float, y: float, cw: float, ch: float, mobile: bool) -> None:
+    """Minimal build console: a moving grid, typed phase lines, a blinking
+    cursor and a progress bar. Everything is CSS/SVG; text stays readable when
+    motion is off."""
+    size = 10.5 if mobile else 11.5
+    pad = 14 if mobile else 16
+    gap = 18 if mobile else 23
+    top_line = y + (50 if mobile else 54)
+    px = x + pad
+
+    # soft green glow behind the window + faint moving grid inside it
+    d.add('<defs>'
+          '<radialGradient id="hglow" cx=".5" cy=".5" r=".5">'
+          f'<stop offset="0" stop-color="{C["accent"]}" stop-opacity=".20"/>'
+          f'<stop offset=".55" stop-color="{C["accent"]}" stop-opacity=".06"/>'
+          f'<stop offset="1" stop-color="{C["accent"]}" stop-opacity="0"/>'
+          '</radialGradient>'
+          '<pattern id="congrid" width="18" height="18" patternUnits="userSpaceOnUse">'
+          '<path d="M18 0H0V18" fill="none" stroke="#1C1C1C" stroke-width="1"/>'
+          '</pattern>'
+          f'<clipPath id="conclip"><rect x="{x + 1}" y="{y + 31}" width="{cw - 2}" '
+          f'height="{ch - 32}" rx="9"/></clipPath></defs>')
+    d.add(f'<ellipse cx="{x + cw * .66:.1f}" cy="{y + ch * .52:.1f}" rx="{cw * .58:.1f}" '
+          f'ry="{ch * .62:.1f}" fill="url(#hglow)"/>')
+    d.add(f'<rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="11" fill="#0A0A0A" '
+          f'stroke="{C["border"]}"/>')
+    d.add(f'<g clip-path="url(#conclip)"><rect class="gridm" x="{x - 18}" y="{y + 13}" '
+          f'width="{cw + 36}" height="{ch + 36}" fill="url(#congrid)"/></g>')
+    d.add(f'<line x1="{x}" y1="{y + 30.5}" x2="{x + cw}" y2="{y + 30.5}" '
+          f'stroke="{C["border"]}"/>')
+    for i, dot in enumerate(("#3F3F46", "#3A3A3A", C["accent"])):
+        d.add(f'<circle cx="{x + 14 + i * 10}" cy="{y + 15.5}" r="2.4" fill="{dot}"/>')
+    d.text(x + 46, y + 18.8, "build console", 8.5, "mono", C["muted"])
+    d.add(f'<circle cx="{x + cw - 42}" cy="{y + 15.5}" r="2.2" fill="{C["accent"]}"/>')
+    d.text(x + cw - 35, y + 18.8, "live", 8.5, "mono", C["accent"])
+
+    # prompt + blinking cursor
+    prompt = "$ build --product"
+    d.add('<g class="tp">')
+    d.text(px, top_line, prompt, size, "mono", C["text2"])
+    d.add('</g>')
+    pwid = text_width(prompt, size, "mono")
+    d.add(f'<rect class="cur" x="{px + pwid + 5:.1f}" y="{top_line - size + 2:.1f}" '
+          f'width="6.5" height="{size + 2:.1f}" rx="1" fill="{C["accent"]}"/>')
+
+    phases = [
+        ("01 problem", "\u2192 identified", C["text2"]),
+        ("02 idea", "\u2192 shaped", C["text2"]),
+        ("03 plan", "\u2192 defined", C["text2"]),
+        ("04 engineer", "\u2192 AI writing code", C["text2"]),
+        ("05 test", "\u2192 passing", C["text2"]),
+        ("06 deploy", "\u2192 shipped", C["accent"]),
+    ]
+    for i, (left, right, col) in enumerate(phases):
+        ly = top_line + gap * (i + 1)
+        d.add(f'<g class="t{i}">')
+        d.text(px, ly, left, size, "mono", C["text"])
+        lw = text_width(left, size, "mono") + 7
+        d.text(px + lw, ly, right, size, "mono", col)
+        if i == len(phases) - 1:
+            cw2 = text_width(right, size, "mono")
+            d.add(f'<path d="M{px + lw + cw2 + 6:.1f} {ly - size * .34:.1f}l3 3 6-7" '
+                  f'fill="none" stroke="{C["accent"]}" stroke-width="1.6" '
+                  f'stroke-linecap="round" stroke-linejoin="round"/>')
+        d.add("</g>")
+
+    # progress bar (real build progress, not a project metric)
+    by = y + ch - (22 if mobile else 24)
+    d.text(px, by - 8, "build", 8, "mono", C["muted"])
+    d.text(x + cw - pad, by - 8, "06 / 06", 8, "mono", C["muted"], anchor="end")
+    tw2 = cw - 2 * pad
+    d.add(f'<rect x="{px}" y="{by}" width="{tw2}" height="4" rx="2" fill="#1F1F1F"/>')
+    d.add(f'<rect class="pgb" x="{px}" y="{by}" width="{tw2}" height="4" rx="2" '
+          f'fill="{C["accent"]}"/>')
+
+    # typing cycle: 14s loop; each line types, the group holds, then resets
+    css = [
+        "@keyframes gridm{from{transform:translate(0,0)}to{transform:translate(18px,18px)}}",
+        ".gridm{animation:gridm 9s linear infinite}",
+        "@keyframes cur{0%,45%{opacity:1}50%,95%{opacity:0}100%{opacity:1}}",
+        ".cur{animation:cur 1.05s steps(1) infinite}",
+        "@keyframes pgr{0%{transform:scaleX(.02)}8%{transform:scaleX(.10)}"
+        "78%,94%{transform:scaleX(1)}100%{transform:scaleX(.02)}}",
+        ".pgb{transform-box:fill-box;transform-origin:left center;"
+        "animation:pgr 14s ease-in-out infinite}",
+        "@keyframes tp{0%,1%{clip-path:inset(0 100% 0 0)}"
+        "7%,96%{clip-path:inset(0 0 0 0)}99%,100%{clip-path:inset(0 100% 0 0)}}",
+        ".tp{animation:tp 14s linear infinite}",
+    ]
+    for i in range(len(phases)):
+        start = 12 + i * 11
+        end = start + 8
+        css.append(f"@keyframes t{i}{{0%,{start}%{{clip-path:inset(0 100% 0 0)}}"
+                   f"{end}%,96%{{clip-path:inset(0 0 0 0)}}99%,100%{{clip-path:inset(0 100% 0 0)}}}}")
+        css.append(f".t{i}{{animation:t{i} 14s linear infinite}}")
+    d.style("".join(css))
+
+
 def hero(cfg: dict, hs: dict, mobile: bool = False) -> str:
     w = MW if mobile else W
-    h = 264 if mobile else 276
+    h = 470 if mobile else 300
     pad = MPAD if mobile else PAD
     top = 20 if mobile else 28
     logo = 40 if mobile else 44
@@ -88,63 +186,58 @@ def hero(cfg: dict, hs: dict, mobile: bool = False) -> str:
     d.text(pad + logo + 14, top + logo / 2 + 4.8, "Al Shahriar Sowan", 13.5,
            "sans-semi", C["text"], spacing=-0.1)
 
-    if mobile:
-        lines = ["I turn ideas into", "software products."]
-        ys = (118, 151)
-        clip = "".join(d.text_markup(pad, y, t, 31, "sans-semi", spacing=-0.9)
-                       for t, y in zip(lines, ys))
-        d.add(f'<defs><clipPath id="hlclip">{clip}</clipPath>'
-              '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="0">'
-              '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
-              '<stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/>'
-              '<stop offset=".5" stop-color="#FFFFFF" stop-opacity=".85"/>'
-              '<stop offset=".58" stop-color="#FFFFFF" stop-opacity="0"/>'
-              '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>')
-        d.text(pad, ys[0], lines[0], 31, "sans-semi", C["text"], spacing=-0.9, cls="hla")
-        d.text(pad, ys[1], lines[1], 31, "sans-semi", C["text"], spacing=-0.9, cls="hlb")
-        sheen_y = ys[0] - 40
-        sheen_h = 76
-        sweep = w + 700
-        stat_y, val_y, second_x = 206, 234, pad + 140
-        close = "#EDEDED"
-    else:
-        line = cfg["headline"]
-        y = 150
-        clip = d.text_markup(pad, y, line, 46, "sans-semi", spacing=-1.6)
-        d.add(f'<defs><clipPath id="hlclip">{clip}</clipPath>'
-              '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="0">'
-              '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
-              '<stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/>'
-              '<stop offset=".5" stop-color="#FFFFFF" stop-opacity=".85"/>'
-              '<stop offset=".58" stop-color="#FFFFFF" stop-opacity="0"/>'
-              '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>')
-        d.text(pad, y, line, 46, "sans-semi", C["text"], spacing=-1.6, cls="hla")
-        sheen_y = y - 50
-        sheen_h = 86
-        sweep = w + 900
-        stat_y, val_y, second_x = 204, 235, pad + 150
-        close = "#050505"
+    size = 31 if mobile else 40
+    avail = (w - 2 * pad) if mobile else 440
+    lines = wrap(cfg["headline"], size, avail, "sans-semi")
+    base_y = 112 if mobile else 122
+    line_h = 33 if mobile else 46
+    ys = [base_y + i * line_h for i in range(len(lines))]
+    clip = "".join(d.text_markup(pad, y, t, size, "sans-semi", spacing=-1.2)
+                   for t, y in zip(lines, ys))
+    d.add(f'<defs><clipPath id="hlclip">{clip}</clipPath>'
+          '<linearGradient id="sh" x1="0" y1="0" x2="1" y2="0">'
+          '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".5" stop-color="#FFFFFF" stop-opacity=".8"/>'
+          '<stop offset=".58" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>')
+    for i, (t, y) in enumerate(zip(lines, ys)):
+        d.text(pad, y, t, size, "sans-semi", C["text"], spacing=-1.2, cls="hl",
+               extra=f'style="animation-delay:{.05 + i * .1:.2f}s"')
+    sheen_y = ys[0] - size - 12
+    sheen_h = line_h * len(lines) + 22
+    sweep = w + 320
 
     d.style(
         "@keyframes hla{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}"
-        "@keyframes hlb{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}"
-        ".hla{animation:hla .8s cubic-bezier(.22,.61,.36,1) .05s backwards}"
-        ".hlb{animation:hlb .8s cubic-bezier(.22,.61,.36,1) .18s backwards}"
-        f"@keyframes swp{{0%{{transform:translateX(0);opacity:0}}10%{{opacity:1}}"
-        f"55%{{opacity:1}}100%{{transform:translateX({sweep}px);opacity:0}}}}"
-        ".swp{opacity:0;animation:swp 2.4s ease-in-out .85s 1 forwards}")
-    d.add(f'<g clip-path="url(#hlclip)"><rect class="swp" x="{pad - 380}" y="{sheen_y}" '
-          f'width="300" height="{sheen_h}" fill="url(#sh)"/></g>')
+        ".hl{animation:hla .8s cubic-bezier(.22,.61,.36,1) backwards}"
+        "@keyframes swp{0%,52%{transform:translateX(0);opacity:0}"
+        "56%{opacity:1}88%{transform:translateX(" + f"{sweep}px" + ");opacity:1}"
+        "96%,100%{transform:translateX(" + f"{sweep}px" + ");opacity:0}}"
+        ".swp{opacity:0;animation:swp 7s ease-in-out 1.1s infinite}"
+        "@keyframes st{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}"
+        ".st{animation:st .65s cubic-bezier(.22,.61,.36,1) backwards}")
+    d.add(f'<g clip-path="url(#hlclip)"><rect class="swp" x="{pad - 300}" y="{sheen_y}" '
+          f'width="260" height="{sheen_h}" fill="url(#sh)"/></g>')
+
+    if mobile:
+        _console(d, pad, 166, w - 2 * pad, 208, True)
+        stat_y, val_y, second_x = 410, 438, pad + 140
+    else:
+        _console(d, 496, 30, 356, 244, False)
+        stat_y, val_y, second_x = 232, 262, pad + 150
 
     # Only the two real, fetched figures. No taglines, no repeated counts.
-    d.text(pad, stat_y, "REPOS", 9.5, "mono", C["muted"], spacing=1.4)
+    d.text(pad, stat_y, "REPOS", 9.5, "mono", C["muted"], spacing=1.4,
+           cls="st", extra='style="animation-delay:.25s"')
     d.text(pad, val_y, fmt_int(hs.get("public_repos")), 25, "sans-semi",
-           C["text"], spacing=-0.5)
+           C["text"], spacing=-0.5, cls="st", extra='style="animation-delay:.33s"')
     d.add(f'<line x1="{pad + 122}" y1="{stat_y - 10}" x2="{pad + 122}" y2="{val_y + 3}" '
           f'stroke="{C["border"]}"/>')
-    d.text(second_x, stat_y, "PROJECTS", 9.5, "mono", C["muted"], spacing=1.4)
+    d.text(second_x, stat_y, "PROJECTS", 9.5, "mono", C["muted"], spacing=1.4,
+           cls="st", extra='style="animation-delay:.4s"')
     d.text(second_x, val_y, fmt_int(hs.get("projects")), 25, "sans-semi",
-           C["text"], spacing=-0.5)
+           C["text"], spacing=-0.5, cls="st", extra='style="animation-delay:.48s"')
     return d.render()
 
 
@@ -167,10 +260,10 @@ def contact(mobile: bool = False) -> str:
     tw = text_width("Contact me", 13.5, "sans-semi")
     pill_w = tw + (18 if mobile else 22) * 2 + 16
     x, y = pad, (h - pill_h) / 2
-    d.style(f"@keyframes swn{{0%,58%{{transform:translateX(0);opacity:0}}"
-            f"62%{{opacity:1}}76%{{opacity:1}}"
+    d.style(f"@keyframes swn{{0%,56%{{transform:translateX(0);opacity:0}}"
+            f"60%{{opacity:1}}74%{{opacity:1}}"
             f"82%,100%{{transform:translateX({pill_w + 300:.1f}px);opacity:0}}}}"
-            ".swn{opacity:0;animation:swn 15s ease-in-out infinite}")
+            ".swn{opacity:0;animation:swn 6s ease-in-out 1.4s infinite}")
     d.add('<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">'
           '<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDEDED"/>'
           '</linearGradient>'
@@ -219,26 +312,27 @@ def workflow(cfg: dict, mobile: bool = False) -> str:
     wrapped = [wrap(s["description"], 10.5, slot - 4, "sans") for s in steps]
     rows = max(len(w) for w in wrapped)
     H = desc_y + 15.5 * (rows - 1) + 30
-    period = 16.0
+    period = 14.0
     travel = xs[-1] - xs[0]
     d = Doc(W, H, "What I Do", workflow_alt(cfg))
     _frame(d, "middle")
     _header(d, "What I Do")
 
     d.style(
-        "@keyframes sn{0%,100%{fill:#0D0D0D;stroke:#3F3F46}3%,10%{fill:#3FB950;stroke:#3FB950}"
-        "18%{fill:#0D0D0D;stroke:#3F3F46}}"
+        "@keyframes sn{0%,100%{fill:#0D0D0D;stroke:#3F3F46}4%,11%{fill:#3FB950;stroke:#3FB950}"
+        "17%{fill:#0D0D0D;stroke:#3F3F46}}"
         f".sn{{animation:sn {period}s linear infinite}}"
-        "@keyframes nm{0%,100%{fill:#71717A}3%,10%{fill:#3FB950}18%{fill:#71717A}}"
+        "@keyframes nm{0%,100%{fill:#71717A}4%,11%{fill:#3FB950}17%{fill:#71717A}}"
         f".nm{{animation:nm {period}s linear infinite}}"
-        f"@keyframes sig{{0%{{transform:translateX(0);opacity:0}}1.5%{{opacity:1}}"
-        f"94%{{opacity:1}}98%,100%{{transform:translateX({travel:.1f}px);opacity:0}}}}"
+        f"@keyframes sig{{0%{{transform:translateX(0);opacity:0}}2%{{opacity:1}}"
+        f"90%{{transform:translateX({travel:.1f}px);opacity:1}}"
+        f"94%,100%{{transform:translateX({travel:.1f}px);opacity:0}}}}"
         f".sig{{opacity:0;animation:sig {period}s linear infinite}}")
 
     d.add(f'<line x1="{xs[0]:.1f}" y1="{line_y}" x2="{xs[-1]:.1f}" y2="{line_y}" '
           f'stroke="{C["border"]}" stroke-width="1.5"/>')
     for i, (s, lines) in enumerate(zip(steps, wrapped)):
-        delay = i * period / cols
+        delay = max(0.0, (0.02 + i / (cols - 1) * 0.88) * period - 0.05 * period)
         d.add(f'<rect class="sn" style="animation-delay:{delay:.3f}s" x="{xs[i] - 3.5:.1f}" '
               f'y="{line_y - 3.5}" width="7" height="7" rx="1" fill="{C["card"]}" '
               f'stroke="#3F3F46" transform="rotate(45 {xs[i]:.1f} {line_y})"/>')
@@ -249,8 +343,12 @@ def workflow(cfg: dict, mobile: bool = False) -> str:
         for ln in lines:
             d.text(xs[i], ty, ln, 10.5, "sans", C["text2"])
             ty += 15.5
-    d.add(f'<g class="sig"><circle cx="{xs[0]:.1f}" cy="{line_y}" r="7" '
-          f'fill="{C["accent"]}" fill-opacity=".14"/><circle cx="{xs[0]:.1f}" cy="{line_y}" '
+    trail = "".join(
+        f'<circle cx="{xs[0] - off:.1f}" cy="{line_y}" r="{r}" fill="{C["accent"]}" '
+        f'fill-opacity="{op}"/>'
+        for off, r, op in ((7, 4.2, .18), (13, 3.4, .30), (19, 2.6, .45), (25, 1.8, .62)))
+    d.add(f'<g class="sig">{trail}<circle cx="{xs[0]:.1f}" cy="{line_y}" r="7" '
+          f'fill="{C["accent"]}" fill-opacity=".16"/><circle cx="{xs[0]:.1f}" cy="{line_y}" '
           f'r="2.6" fill="{C["accent"]}"/></g>')
     return d.render()
 
@@ -266,7 +364,8 @@ def _workflow_mobile(cfg: dict) -> str:
         blocks.append((y, hgt, lines))
         y += hgt
     H = y + 8
-    period = 16.0
+    period = 14.0
+    n = len(steps)
     mids = [b[0] + 16 for b in blocks]
     travel = mids[-1] - mids[0]
     d = Doc(MW, H, "What I Do", workflow_alt(cfg))
@@ -274,19 +373,20 @@ def _workflow_mobile(cfg: dict) -> str:
     _header(d, "What I Do", pad)
 
     d.style(
-        "@keyframes sn{0%,100%{fill:#0D0D0D;stroke:#3F3F46}3%,10%{fill:#3FB950;stroke:#3FB950}"
-        "18%{fill:#0D0D0D;stroke:#3F3F46}}"
+        "@keyframes sn{0%,100%{fill:#0D0D0D;stroke:#3F3F46}4%,11%{fill:#3FB950;stroke:#3FB950}"
+        "17%{fill:#0D0D0D;stroke:#3F3F46}}"
         f".sn{{animation:sn {period}s linear infinite}}"
-        "@keyframes nm{0%,100%{fill:#71717A}3%,10%{fill:#3FB950}18%{fill:#71717A}}"
+        "@keyframes nm{0%,100%{fill:#71717A}4%,11%{fill:#3FB950}17%{fill:#71717A}}"
         f".nm{{animation:nm {period}s linear infinite}}"
-        f"@keyframes sig{{0%{{transform:translateY(0);opacity:0}}1.5%{{opacity:1}}"
-        f"94%{{opacity:1}}98%,100%{{transform:translateY({travel:.1f}px);opacity:0}}}}"
+        f"@keyframes sig{{0%{{transform:translateY(0);opacity:0}}2%{{opacity:1}}"
+        f"90%{{transform:translateY({travel:.1f}px);opacity:1}}"
+        f"94%,100%{{transform:translateY({travel:.1f}px);opacity:0}}}}"
         f".sig{{opacity:0;animation:sig {period}s linear infinite}}")
 
     d.add(f'<line x1="{rail}" y1="{mids[0]}" x2="{rail}" y2="{mids[-1]}" '
           f'stroke="{C["border"]}" stroke-width="1.5"/>')
     for i, (s, (by, bh, lines)) in enumerate(zip(steps, blocks)):
-        delay = i * period / len(steps)
+        delay = max(0.0, (0.02 + i / (n - 1) * 0.88) * period - 0.05 * period)
         d.add(f'<rect class="sn" style="animation-delay:{delay:.3f}s" x="{rail - 3.5}" '
               f'y="{mids[i] - 3.5}" width="7" height="7" rx="1" fill="{C["card"]}" '
               f'stroke="#3F3F46" transform="rotate(45 {rail} {mids[i]:.1f})"/>')
@@ -297,8 +397,12 @@ def _workflow_mobile(cfg: dict) -> str:
         for ln in lines:
             d.text(tx, ty, ln, 11.5, "sans", C["text2"])
             ty += 15
-    d.add(f'<g class="sig"><circle cx="{rail}" cy="{mids[0]}" r="7" '
-          f'fill="{C["accent"]}" fill-opacity=".14"/><circle cx="{rail}" cy="{mids[0]}" '
+    trail = "".join(
+        f'<circle cx="{rail}" cy="{mids[0] - off}" r="{r}" fill="{C["accent"]}" '
+        f'fill-opacity="{op}"/>'
+        for off, r, op in ((7, 4.2, .18), (13, 3.4, .30), (19, 2.6, .45), (25, 1.8, .62)))
+    d.add(f'<g class="sig">{trail}<circle cx="{rail}" cy="{mids[0]}" r="7" '
+          f'fill="{C["accent"]}" fill-opacity=".16"/><circle cx="{rail}" cy="{mids[0]}" '
           f'r="2.6" fill="{C["accent"]}"/></g>')
     return d.render()
 
@@ -309,11 +413,12 @@ def _lum(h):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def _chip(d: Doc, x, y, name, icons):
+def _chip(d: Doc, x, y, name, icons, delay: float = 0.0):
     ic = icons.get(name)
     tw = text_width(name, 12.5)
     w = (36 if ic else 15) + tw + 14
-    d.add(f'<rect x="{x}" y="{y}" width="{w:.1f}" height="32" rx="{R}" fill="{C["base"]}" '
+    d.add(f'<rect class="cw" style="animation-delay:{delay:.2f}s" x="{x}" y="{y}" '
+          f'width="{w:.1f}" height="32" rx="{R}" fill="{C["base"]}" '
           f'stroke="{C["border"]}"/>')
     if ic:
         fill = "#FFFFFF" if _lum(ic["hex"]) < 0.18 else f'#{ic["hex"]}'
@@ -354,6 +459,9 @@ def stack(cfg: dict, icons: dict, mobile: bool = False) -> str:
     d = Doc(w, H, "Tech stack", desc)
     _frame(d, "middle")
     _header(d, "Tech Stack", pad)
+    d.style("@keyframes cw{0%,100%{fill:#050505;stroke:#222222}"
+            "6%{fill:#0E1A10;stroke:#3FB950}13%{fill:#050505;stroke:#222222}}"
+            ".cw{animation:cw 9s ease-in-out infinite}")
     for gi, (g, gy, items) in enumerate(rows):
         if mobile:
             d.text(pad, gy - 8, g["group"].lower(), 10.5, "mono", C["text2"])
@@ -362,8 +470,8 @@ def stack(cfg: dict, icons: dict, mobile: bool = False) -> str:
             if gi:
                 d.add(f'<line x1="{pad}" y1="{gy - 7.5}" x2="{w - pad}" y2="{gy - 7.5}" '
                       f'stroke="{C["border"]}" stroke-dasharray="2 4"/>')
-        for x, iy, name in items:
-            _chip(d, x, iy, name, icons)
+        for j, (x, iy, name) in enumerate(items):
+            _chip(d, x, iy, name, icons, gi * 0.75 + j * 0.06)
     return d.render()
 
 
@@ -378,6 +486,10 @@ def _card_frame(d: Doc, col: int):
         path += f"M{w - 0.5} 0V{h}"
     d.add(f'<path d="{path}" fill="none" stroke="{C["border"]}"/>')
     d.add(f'<line x1="0" y1="0.5" x2="{w}" y2="0.5" stroke="{C["border"]}"/>')
+    d.add(f'<rect class="bl" style="animation-delay:{col * 1.3:.1f}s" x="0.5" y="0.5" '
+          f'width="{w - 1}" height="{h - 1}" fill="none" stroke="{C["accent"]}" '
+          f'stroke-width="1.2" stroke-opacity="0" pathLength="1000" '
+          f'stroke-dasharray="120 880"/>')
 
 
 def _fit(s: str, size: float, width: float, font: str = "mono") -> str:
@@ -426,11 +538,20 @@ def project_card(p: dict, meta: dict, mobile: bool, col: int, height: int) -> st
     icon = 30 if mobile else 52
     d = Doc(w, height, p["name"], project_alt(p, meta))
     _card_frame(d, col)
+    d.style("@keyframes bl{0%{stroke-dashoffset:1000;stroke-opacity:0}"
+            "6%{stroke-opacity:.85}88%{stroke-opacity:.85}"
+            "100%{stroke-dashoffset:0;stroke-opacity:0}}"
+            ".bl{animation:bl 7s linear infinite}"
+            "@keyframes fl{0%,100%{transform:translateY(0)}"
+            "50%{transform:translateY(-2.4px)}}"
+            ".fl{animation:fl 4.6s ease-in-out infinite}")
+    d.add(f'<g class="fl" style="animation-delay:{col * .4:.1f}s">')
     d.add(f'<rect x="{pad}" y="{pad}" width="{icon}" height="{icon}" rx="{9 if mobile else 13}" '
           f'fill="{C["base"]}" stroke="{C["border"]}"/>')
     ip = max(3, icon // 10)
     d.add(f'<image x="{pad + ip}" y="{pad + ip}" width="{icon - 2 * ip}" height="{icon - 2 * ip}" '
           f'preserveAspectRatio="xMidYMid meet" href="{png_data_uri(ROOT / p["icon"])}"/>')
+    d.add('</g>')
     tx = pad + icon + (10 if mobile else 16)
     name_size = 13.5 if mobile else 16.5
     d.text(tx, pad + (14 if mobile else 17), p["name"], name_size, "sans-semi", spacing=-0.3)
@@ -470,11 +591,12 @@ def contributions(cal: dict | None, stats: dict, mobile: bool = False) -> str:
     d = Doc(w, H, "Contributions, last 12 months", desc)
     _frame(d, "middle")
     _header(d, "Contributions", pad)
-    d.style("@keyframes rv{from{opacity:0}to{opacity:1}}"
-            ".wk{animation:rv .35s ease backwards}"
-            "@keyframes gy{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
+    d.style("@keyframes rv{0%{opacity:0}5%{opacity:1}88%{opacity:1}93%,100%{opacity:0}}"
+            ".wk{animation:rv 18s ease backwards infinite}"
+            "@keyframes gy{0%{transform:scaleY(0)}5%,87%{transform:scaleY(1)}"
+            "92%,100%{transform:scaleY(0)}}"
             ".sp{transform-box:fill-box;transform-origin:center bottom;"
-            "animation:gy .6s ease backwards}")
+            "animation:gy 18s ease backwards infinite}")
     weeks = cal["weeks"] if cal else []
     wk_tot = [sum(x["contributionCount"] for x in wk["contributionDays"]) for wk in weeks]
     peak = max(wk_tot) if wk_tot else 1
@@ -501,7 +623,7 @@ def contributions(cal: dict | None, stats: dict, mobile: bool = False) -> str:
     lvl = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2,
            "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
     for i, wk in enumerate(weeks):
-        d.add(f'<g class="wk" style="animation-delay:{i * 0.02:.3f}s">')
+        d.add(f'<g class="wk" style="animation-delay:{i * 0.035:.3f}s">')
         for day in wk["contributionDays"]:
             row = dt.date.fromisoformat(day["date"]).isoweekday() % 7
             d.add(f'<rect x="{gx + i * step:.1f}" y="{gy + row * step:.1f}" width="{cell}" '
@@ -559,16 +681,35 @@ def languages(langs, mobile: bool = False) -> str:
     d = Doc(w, H, "Languages by bytes", desc)
     _frame(d, "middle")
     _header(d, "Languages", pad)
-    d.style("@keyframes gr{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+    d.style("@keyframes gr{0%{transform:scaleX(0)}5%,90%{transform:scaleX(1)}"
+            "96%,100%{transform:scaleX(0)}}"
             ".bar{transform-box:fill-box;transform-origin:left center;"
-            "animation:gr 1s cubic-bezier(.22,.61,.36,1) backwards}")
+            "animation:gr 9s cubic-bezier(.22,.61,.36,1) backwards infinite}"
+            "@keyframes num{from{opacity:0;transform:translateY(5px)}"
+            "to{opacity:1;transform:translateY(0)}}"
+            ".num{animation:num .6s cubic-bezier(.22,.61,.36,1) backwards}"
+            "@keyframes shm{0%{transform:translateX(0);opacity:0}"
+            "10%{opacity:.55}55%{transform:translateX(calc(100% + 900px));opacity:.55}"
+            "65%,100%{transform:translateX(calc(100% + 900px));opacity:0}}"
+            ".shim{opacity:0;animation:shm 9s ease-in-out 1s infinite}")
     bx, bw, by = pad, w - 2 * pad, 62
     x = bx
+    bar_clip = []
     for i, (n, b) in enumerate(shown):
         sw = bw * b / total
+        bwid = max(sw - 1.5, .8)
         d.add(f'<rect class="bar" style="animation-delay:{i * .06:.2f}s" x="{x:.1f}" y="{by}" '
-              f'width="{max(sw - 1.5, .8):.1f}" height="12" fill="{SHADES[min(i, len(SHADES) - 1)]}"/>')
+              f'width="{bwid:.1f}" height="12" fill="{SHADES[min(i, len(SHADES) - 1)]}"/>')
+        bar_clip.append(f'<rect x="{x:.1f}" y="{by}" width="{bwid:.1f}" height="12"/>')
         x += sw
+    d.add('<defs><clipPath id="barclip">' + "".join(bar_clip) + '</clipPath>'
+          '<linearGradient id="shg" x1="0" y1="0" x2="1" y2="0">'
+          '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '<stop offset=".5" stop-color="#FFFFFF" stop-opacity=".7"/>'
+          '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>'
+          '</linearGradient></defs>')
+    d.add(f'<g clip-path="url(#barclip)"><rect class="shim" x="{bx - 120}" y="{by}" '
+          f'width="120" height="12" fill="url(#shg)"/></g>')
     c_pct = w - pad - (74 if mobile else 116)
     for i, (n, b) in enumerate(shown):
         y = ty + i * row
@@ -579,9 +720,11 @@ def languages(langs, mobile: bool = False) -> str:
             lead_x1 = pad + 18 + text_width(n, 12) + 8
             d.add(f'<line x1="{lead_x1:.0f}" y1="{y - 4}" x2="{c_pct - 60}" y2="{y - 4}" '
                   f'stroke="{C["border"]}" stroke-dasharray="1 4"/>')
-        d.text(c_pct, y, f"{b / total * 100:.1f}%", 11.5, "mono", C["text"], anchor="end")
+        d.text(c_pct, y, f"{b / total * 100:.1f}%", 11.5, "mono", C["text"],
+               anchor="end", cls="num", extra=f'style="animation-delay:{.25 + i * .04:.2f}s"')
         d.text(w - pad, y, fmt_bytes(b), 11.5 if not mobile else 10.5, "mono",
-               C["text2"], anchor="end")
+               C["text2"], anchor="end", cls="num",
+               extra=f'style="animation-delay:{.3 + i * .04:.2f}s"')
     return d.render()
 
 
