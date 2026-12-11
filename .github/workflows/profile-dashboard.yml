@@ -1,0 +1,54 @@
+name: Refresh profile dashboard
+
+on:
+  schedule:
+    - cron: "23 2 * * *"   # daily, 08:23 Dhaka time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-dashboard
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Build panels
+        id: build
+        continue-on-error: true   # failed sections keep their last good SVG
+        env:
+          # Optional read-only token; falls back to the built-in GITHUB_TOKEN.
+          GH_TOKEN: ${{ secrets.PROFILE_READ_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python scripts/build.py
+
+      - name: Commit real changes only
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md README.backup.md assets/generated 2>/dev/null || git add README.md assets/generated
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore(profile): refresh dashboard data"
+            git push
+          fi
+
+      - name: Report section errors
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "::warning::One or more sections failed; their previous SVGs were kept. See the Build panels log."

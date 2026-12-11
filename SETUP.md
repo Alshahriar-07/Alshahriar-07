@@ -1,0 +1,58 @@
+# Engineering Mission Control: setup
+
+Everything in this folder goes into the root of the profile repo
+`github.com/Alshahriar-07/Alshahriar-07` (the repo name must match the username,
+and it must be public).
+
+## 1. Install
+1. Create the public repo `Alshahriar-07/Alshahriar-07` if it does not exist.
+2. Copy every file and folder from this zip into its root, including the hidden
+   `.github/` folder. If the repo already has a README.md, the first build saves
+   it as `README.backup.md` before replacing it.
+3. Commit and push.
+
+## 2. Allow the workflow to commit
+Repo → Settings → Actions → General → Workflow permissions →
+"Read and write permissions" → Save.
+
+## 3. First run
+Actions → "Refresh profile dashboard" → Run workflow. After it finishes, the
+contributions, languages and activity panels contain real data (until then they
+show N/A). It then runs daily at 08:23 Dhaka time and commits only when
+something changed.
+
+## 4. Secrets
+None are required: the built-in `GITHUB_TOKEN` can read public REST, Search and
+GraphQL data. Optional: if the run log shows rate limits or GraphQL permission
+errors, create a fine-grained token with **read-only public repository access**
+and no other permissions, and add it as the repo secret `PROFILE_READ_TOKEN`.
+Never commit a token.
+
+## Local preview
+```
+pip install -r scripts/requirements.txt
+GH_TOKEN=<read-only token> python scripts/build.py   # real data
+python scripts/build.py --offline                    # static panels only, no network
+```
+
+## Editing content
+- Headline, projects, capabilities and stack: `scripts/config.json`
+- README layout: `scripts/readme_template.md` (README.md is regenerated)
+- `assets/generated/` is owned by the automation and is overwritten.
+- `assets/generated/stats.json` records every number shown and its API source.
+
+## How numbers are computed
+| Figure | Source |
+|---|---|
+| Languages | Sum of bytes from `/repos/{repo}/languages` over all public non-fork repos (archived included, profile repo excluded); percentages from the totals |
+| Contributions, 12 months + streaks | GraphQL `contributionCalendar` (may include private contributions if you show them on your profile) |
+| Contributions, all time | GraphQL `contributionsCollection`, one query per year since account creation; marked partial if any year fails |
+| Commits / PRs / issues | Search API, public only |
+| My commits per project | `/repos/{repo}/commits?author=Alshahriar-07&sha=<default branch>`; commits whose email is not linked to the account are not counted |
+| Stars / forks received | Sum over public non-fork repos |
+
+## Credits
+Tech icons: Simple Icons (CC0, see `scripts/data/SIMPLE_ICONS_LICENSE.md`).
+Font: Geist and Geist Mono (SIL OFL, see `scripts/fonts/GEIST_LICENSE.txt`), embedded as subsets.
+Project icons: taken from each project's own repo (`assets/icon.png`, or `assets/logo.png` for Seed Code CLI).
+OpenAI API, VPS and Cloudflare R2 have no icon in Simple Icons, so they show a text mark.

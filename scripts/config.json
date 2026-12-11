@@ -1,0 +1,142 @@
+{
+  "username": "Alshahriar-07",
+  "profile_repo": "Alshahriar-07",
+  "headline": [
+    "I turn ideas into",
+    "shipped software."
+  ],
+  "projects": [
+    {
+      "key": "owlguard",
+      "repo": "OwlGuard",
+      "name": "OwlGuard",
+      "description": "Real-time fraud rule engine with an AI rule compiler, ordered event processing and an exact ledger.",
+      "tags": [
+        "Python",
+        "FastAPI",
+        "Render"
+      ],
+      "live": "https://owlguard.onrender.com",
+      "icon": "data/icon_owlguard.png",
+      "icon_source": "github.com/Alshahriar-07/OwlGuard/blob/main/assets/icon.png"
+    },
+    {
+      "key": "seedcode-cli",
+      "repo": "seedcode-cli",
+      "name": "Seed Code CLI",
+      "description": "Terminal AI coding agent that reads your project, plans, edits real files, runs commands and reports what it did.",
+      "tags": [
+        "Python",
+        "CLI",
+        "AI agent"
+      ],
+      "live": null,
+      "icon": "data/icon_seedcode-cli.png",
+      "icon_source": "github.com/Alshahriar-07/seedcode-cli/blob/main/assets/logo.png"
+    },
+    {
+      "key": "musophone",
+      "repo": "Musophone",
+      "name": "MusoPhone",
+      "description": "Independent premium Android music player with a true-black AMOLED design, hi-res audio and word-synced lyrics.",
+      "tags": [
+        "Kotlin",
+        "Jetpack Compose",
+        "Android"
+      ],
+      "live": "https://musophone.vercel.app",
+      "icon": "data/icon_musophone.png",
+      "icon_source": "github.com/Alshahriar-07/Musophone/blob/main/assets/icon.png"
+    }
+  ],
+  "more_builds_candidates": [
+    "INTLLM",
+    "Dorkey",
+    "Seed-Mail"
+  ],
+  "capabilities": [
+    {
+      "id": "plan",
+      "title": "Plan",
+      "lines": [
+        "Requirements",
+        "Architecture",
+        "Milestones"
+      ]
+    },
+    {
+      "id": "orchestrate",
+      "title": "Orchestrate",
+      "lines": [
+        "Multiple AI agents",
+        "Roles, coordination",
+        "Output review"
+      ]
+    },
+    {
+      "id": "build",
+      "title": "Build",
+      "lines": [
+        "Vibe coding",
+        "Ideas into real,",
+        "working software"
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Design",
+      "lines": [
+        "Premium UI/UX,",
+        "even in AI-built apps"
+      ],
+      "focus": true
+    },
+    {
+      "id": "ship",
+      "title": "Ship",
+      "lines": [
+        "Testing, debugging",
+        "Deployment",
+        "Iteration"
+      ]
+    }
+  ],
+  "stack": [
+    {
+      "group": "Code",
+      "items": [
+        "Python",
+        "JavaScript",
+        "HTML5",
+        "CSS3"
+      ]
+    },
+    {
+      "group": "Backend and AI",
+      "items": [
+        "FastAPI",
+        "Supabase",
+        "OpenAI API"
+      ]
+    },
+    {
+      "group": "Deploy",
+      "items": [
+        "Docker",
+        "Render",
+        "Vercel",
+        "VPS",
+        "Cloudflare Pages",
+        "Cloudflare Workers",
+        "Cloudflare R2"
+      ]
+    },
+    {
+      "group": "Tools",
+      "items": [
+        "Git",
+        "GitHub"
+      ]
+    }
+  ]
+}
