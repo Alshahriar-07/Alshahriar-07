@@ -116,24 +116,32 @@
   ],
   "stack": [
     {
-      "group": "Code",
+      "group": "Programming",
       "items": [
         "Python",
         "JavaScript",
         "HTML5",
-        "CSS3"
+        "CSS3",
+        "API Integration",
+        "JSON"
       ]
     },
     {
-      "group": "Backend and AI",
+      "group": "Backend & AI",
       "items": [
         "FastAPI",
         "Supabase",
-        "OpenAI API"
+        "OpenAI API",
+        "OpenRouter API",
+        "Groq API",
+        "Ollama",
+        "Local LLM Deployment",
+        "AI Agent Development",
+        "Prompt Engineering"
       ]
     },
     {
-      "group": "Deploy",
+      "group": "Cloud & Deployment",
       "items": [
         "Docker",
         "Render",
@@ -141,14 +149,44 @@
         "VPS",
         "Cloudflare Pages",
         "Cloudflare Workers",
-        "Cloudflare R2"
+        "Cloudflare R2",
+        "Domain & DNS",
+        "GitHub Actions"
       ]
     },
     {
-      "group": "Tools",
+      "group": "Version Control",
       "items": [
         "Git",
         "GitHub"
+      ]
+    },
+    {
+      "group": "Product & Management",
+      "items": [
+        "Product Planning",
+        "Product Development",
+        "Project Management",
+        "Requirements Analysis",
+        "Deployment Management",
+        "Technical Documentation"
+      ]
+    },
+    {
+      "group": "UI/UX & Design",
+      "items": [
+        "UI/UX Design",
+        "Figma",
+        "Canva",
+        "Adobe Photoshop",
+        "Wireframing"
+      ]
+    },
+    {
+      "group": "Quality Assurance",
+      "items": [
+        "Software Testing",
+        "Debugging"
       ]
     }
   ]
