@@ -1,0 +1,140 @@
+{
+  "activity": {
+    "projects": [
+      {
+        "commits": 9,
+        "name": "OwlGuard",
+        "pushed": "2026-12-10",
+        "stars": 1
+      },
+      {
+        "commits": 28,
+        "name": "Seed Code CLI",
+        "pushed": "2026-11-08",
+        "stars": 1
+      },
+      {
+        "commits": 23,
+        "name": "MusoPhone",
+        "pushed": "2026-12-09",
+        "stars": 0
+      },
+      {
+        "commits": 14,
+        "name": "SeedCode Chat",
+        "pushed": "2026-10-08",
+        "stars": 1
+      },
+      {
+        "commits": 17,
+        "name": "COLUM",
+        "pushed": "2026-09-09",
+        "stars": 1
+      }
+    ],
+    "totals": {
+      "commits": 291,
+      "contrib_all": 862,
+      "contrib_all_partial": false,
+      "contrib_year": 760,
+      "forks": 2,
+      "issues": 1,
+      "prs": 6,
+      "public_repos": 49,
+      "stars": 9
+    }
+  },
+  "contributions": {
+    "all_time": 862,
+    "all_time_partial": false,
+    "current_streak": 2,
+    "longest_streak": 28,
+    "total": 760
+  },
+  "languages": {
+    "bytes": {
+      "Assembly": 948,
+      "Batchfile": 65114,
+      "C": 20783,
+      "C#": 81764,
+      "C++": 202409,
+      "CMake": 6771,
+      "CSS": 1661679,
+      "Dockerfile": 4618,
+      "Go": 125375,
+      "HTML": 6465184,
+      "Inno Setup": 45814,
+      "Java": 420001,
+      "JavaScript": 5069226,
+      "Kotlin": 10776913,
+      "Mako": 505,
+      "PLpgSQL": 58181,
+      "PowerShell": 215004,
+      "Procfile": 66,
+      "PureBasic": 9112,
+      "Python": 11315668,
+      "QML": 752,
+      "Rust": 395,
+      "Shell": 250960,
+      "TeX": 659479,
+      "TypeScript": 2774049
+    },
+    "partial_repos": []
+  },
+  "more_builds": [
+    "INTLLM",
+    "Dorkey",
+    "Seed-Mail"
+  ],
+  "repos_counted": [
+    "BTC-CHART-ANALIST",
+    "COLUM",
+    "Calculator---Pylite",
+    "ChayaNix",
+    "Dorkey",
+    "Droply",
+    "Eagox-Studio",
+    "Hmouse",
+    "INTLLM",
+    "KBMTI-Beta",
+    "LINK-CLI",
+    "MusoPhone-extention",
+    "MusoPhone-web",
+    "Musophone",
+    "OneClickMC",
+    "OwlGuard",
+    "PATRON-Beta",
+    "Portfolio--test-2",
+    "Prank-",
+    "SEEDCODE-CLI-IRM-INSTALLER",
+    "Seed-Mail",
+    "SeedCloud",
+    "SeedCode-Cli-2",
+    "SeedCode-Cli_Public",
+    "SeedCode-Web",
+    "SeedCode-app",
+    "diamond-rush-minecraft-mod",
+    "eagoxTimer",
+    "intllm-web",
+    "mcmoddiamond",
+    "minecraft-Mod---Diamond-Rush-1v1---server-edition-.-FABRIC-26.2",
+    "mr-bean-game",
+    "mr-bean-game-Main-",
+    "mr-mesoff-web",
+    "portfolio",
+    "premium-CLock",
+    "seedcode-chat",
+    "seedcode-cli",
+    "seedcode-vscode",
+    "ssedcode-web",
+    "tritech",
+    "yoo"
+  ],
+  "sources": {
+    "activity": "GET /users/{u}; /search/commits q=author; /search/issues q=author type:pr|issue; GET /repos/{r}/commits?author=&sha=<default branch> (Link header count)",
+    "contributions": "GraphQL user.contributionsCollection.contributionCalendar",
+    "languages": "sum of GET /repos/{owner}/{repo}/languages bytes",
+    "repos": "GET /users/Alshahriar-07/repos?type=owner (paginated)"
+  },
+  "user": "Alshahriar-07"
+}
