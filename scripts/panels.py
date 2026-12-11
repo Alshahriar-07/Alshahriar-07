@@ -1,6 +1,9 @@
-"""Panel renderers. Each returns an SVG string. Desktop panels are 880 wide,
-mobile variants 420 wide. All motion is CSS, disabled by
-prefers-reduced-motion, and every element is visible without animation."""
+"""Panels, v2: an instrument-console language instead of generic cards.
+
+Shared frame: hairline panel with a faint dot grid, corner registration marks,
+a header strip (index, title, live readout) and a rule under it. Data is set
+as readouts, not boxed tiles. All motion is CSS, off under
+prefers-reduced-motion, and nothing depends on an animation to be visible."""
 from __future__ import annotations
 
 import datetime as dt
@@ -11,465 +14,511 @@ from svgkit import C, EASE, LEVELS, Doc, fmt_bytes, fmt_int, png_data_uri, text_
 
 ROOT = Path(__file__).resolve().parent
 W, MW = 880, 420
+R = 6  # one radius everywhere
 
 SPIN = "@keyframes spin{to{transform:rotate(360deg)}}"
-FLOAT = "@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}"
-REVEAL = "@keyframes rv{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}"
+FLOAT = "@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}"
+REVEAL = "@keyframes rv{from{opacity:0}to{opacity:1}}"
 GROW = "@keyframes gr{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+GROWY = "@keyframes gy{from{transform:scaleY(0)}to{transform:scaleY(1)}}"
 
 
-def _icon_tile(d: Doc, x, y, size, icon_path: Path, pad=6, r=12):
-    d.add(f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{r}" '
-          f'fill="{C["raised"]}" stroke="{C["border"]}"/>')
-    inner = size - 2 * pad
-    d.add(f'<image x="{x + pad}" y="{y + pad}" width="{inner}" height="{inner}" '
-          f'preserveAspectRatio="xMidYMid meet" href="{png_data_uri(icon_path)}"/>')
+# ------------------------------------------------------------------ frame
+def frame(d: Doc, index: str, title: str, readout: str = "", pad: int = 28, header=True):
+    w, h = d.w, d.h
+    d.add('<defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">'
+          '<circle cx="1" cy="1" r=".8" fill="#FFFFFF" fill-opacity=".045"/></pattern></defs>')
+    d.add(f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="{R}" fill="{C["card"]}" stroke="{C["border"]}"/>')
+    d.add(f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="{R}" fill="url(#dots)"/>')
+    m, L = 8, 9  # registration marks
+    for cx, cy, sx, sy in ((m, m, 1, 1), (w - m, m, -1, 1), (m, h - m, 1, -1), (w - m, h - m, -1, -1)):
+        d.add(f'<path d="M{cx} {cy + sy * L}V{cy}H{cx + sx * L}" fill="none" stroke="{C["muted"]}" stroke-width="1"/>')
+    if not header:
+        return
+    d.text(pad, 38, index, 11, "mono", C["text2"])
+    d.text(pad + text_width(index, 11, "mono") + 12, 39, title, 16, "sans-semi")
+    if readout:
+        d.text(w - pad, 38, readout, 11, "mono", C["text2"], anchor="end")
+    d.add(f'<line x1="{pad}" y1="56.5" x2="{w - pad}" y2="56.5" stroke="{C["border"]}"/>')
 
 
-def _header(d: Doc, title: str, right: str = "", x=28, y=44):
-    d.text(x, y, title, 18, "sans-semi")
-    if right:
-        d.text(d.w - x, y, right, 11, "mono", C["text2"], anchor="end")
+def _round_icon(d: Doc, cx, cy, size, path: Path, cid: str):
+    r = size / 2
+    d.add(f'<clipPath id="{cid}"><circle cx="{cx}" cy="{cy}" r="{r - 2}"/></clipPath>')
+    d.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{C["base"]}" stroke="{C["border"]}"/>')
+    d.add(f'<image x="{cx - r + 2}" y="{cy - r + 2}" width="{size - 4}" height="{size - 4}" '
+          f'clip-path="url(#{cid})" preserveAspectRatio="xMidYMid slice" href="{png_data_uri(path)}"/>')
 
 
-# --------------------------------------------------------------------- hero
-def hero(cfg: dict, mobile: bool = False) -> str:
+def _sq_icon(d: Doc, x, y, size, path: Path, r=R):
+    d.add(f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{r}" fill="{C["base"]}" stroke="{C["border"]}"/>')
+    p = max(3, size // 10)
+    d.add(f'<image x="{x + p}" y="{y + p}" width="{size - 2 * p}" height="{size - 2 * p}" '
+          f'preserveAspectRatio="xMidYMid meet" href="{png_data_uri(path)}"/>')
+
+
+# -------------------------------------------------------------------- hero
+def hero(cfg: dict, hs: dict, mobile: bool = False) -> str:
     projects = cfg["projects"]
-    names = ", ".join(p["name"] for p in projects)
-    w, h = (MW, 400) if mobile else (W, 320)
+    readouts = [f"{len(projects)} projects in orbit"]
+    if hs.get("public_repos") is not None:
+        readouts.append(f"{hs['public_repos']} public repos")
+    if hs.get("last_push"):
+        readouts.append(f"last push {hs['last_push']}")
+    w, h = (MW, 460) if mobile else (W, 340)
     d = Doc(w, h, "I turn ideas into shipped software.",
-            f"Hero panel. Headline: I turn ideas into shipped software. "
-            f"Project icons orbiting: {names}.")
-    d.panel()
+            "Hero. Headline: I turn ideas into shipped software. " + ". ".join(readouts) +
+            ". Orbiting: " + ", ".join(p["name"] for p in projects) + ".")
+    frame(d, "", "", header=False)
     d.style(SPIN + ".orb{transform-box:view-box;animation:spin linear infinite}"
-            ".up{transform-box:fill-box;transform-origin:center;animation:spin linear infinite reverse}")
+            ".up{transform-box:fill-box;transform-origin:center;animation:spin linear infinite reverse}"
+            ".sweep{transform-box:view-box;animation:spin 14s linear infinite}")
     l1, l2 = cfg["headline"]
-    flow = "plan → orchestrate → build → design → ship"
     if mobile:
-        d.text(w / 2, 70, l1, 32, "sans-semi", anchor="middle", spacing=-0.6)
-        d.text(w / 2, 110, l2, 32, "sans-semi", anchor="middle", spacing=-0.6)
-        d.text(w / 2, 144, flow, 10.5, "mono", C["text2"], anchor="middle")
-        cx, cy, radii, sizes = w / 2, 272, (42, 76, 108), (34, 46, 38)
+        d.text(24, 62, l1, 34, "sans-semi", spacing=-1.1)
+        d.text(24, 102, l2, 34, "sans-semi", spacing=-1.1)
+        for i, t in enumerate(readouts):
+            d.text(24, 136 + i * 17, t, 11, "mono", C["text2"])
+        cx, cy, radii, sizes, tick_r = w / 2, 318, (40, 74, 104), (30, 42, 34), 116
     else:
-        d.text(44, 132, l1, 46, "sans-semi", spacing=-1.2)
-        d.text(44, 186, l2, 46, "sans-semi", spacing=-1.2)
-        d.text(46, 232, flow, 13, "mono", C["text2"])
-        cx, cy, radii, sizes = 690, 160, (62, 102, 140), (40, 58, 44)
-    # orbits, dashed outer ring reads as the farthest plane
-    for i, r in enumerate(radii):
-        dash = ' stroke-dasharray="2 5"' if i == 2 else ""
-        d.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{C["border"]}"{dash}/>')
-    d.add(f'<circle cx="{cx}" cy="{cy}" r="3" fill="{C["text"]}"/>'
-          f'<circle cx="{cx}" cy="{cy}" r="12" fill="none" stroke="{C["border"]}"/>')
-    # depth: middle orbit is nearest (largest, full opacity)
-    plan = [(1, 64, 1.0, -35, ""), (2, 92, 0.72, 150, "-"), (0, 44, 0.85, 80, "")]
-    for (orbit, dur, op, ang, rev), p in zip(plan, projects):
+        d.text(40, 112, l1, 54, "sans-semi", spacing=-1.8)
+        d.text(40, 172, l2, 54, "sans-semi", spacing=-1.8)
+        d.add(f'<line x1="40" y1="214.5" x2="380" y2="214.5" stroke="{C["border"]}"/>')
+        for i, t in enumerate(readouts):
+            d.text(40, 240 + i * 19, t, 12, "mono", C["text2"])
+        cx, cy, radii, sizes, tick_r = 664, 170, (54, 96, 132), (34, 50, 40), 146
+    # instrument: crosshair, rings, degree ticks
+    d.add(f'<g stroke="{C["border"]}" fill="none">'
+          f'<line x1="{cx - tick_r}" y1="{cy}" x2="{cx + tick_r}" y2="{cy}" stroke-dasharray="2 4"/>'
+          f'<line x1="{cx}" y1="{cy - tick_r}" x2="{cx}" y2="{cy + tick_r}" stroke-dasharray="2 4"/>'
+          + "".join(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>' for r in radii) + "</g>")
+    ticks = []
+    for deg in range(0, 360, 6):
+        a = math.radians(deg)
+        ln = 8 if deg % 30 == 0 else 4
+        r1, r2 = tick_r, tick_r - ln
+        ticks.append(f"M{cx + r1 * math.cos(a):.1f} {cy + r1 * math.sin(a):.1f}"
+                     f"L{cx + r2 * math.cos(a):.1f} {cy + r2 * math.sin(a):.1f}")
+    d.add(f'<path d="{"".join(ticks)}" stroke="{C["muted"]}" stroke-width="1"/>')
+    # radar sweep: a thin wedge, low opacity
+    a0, a1 = math.radians(-90), math.radians(-62)
+    wedge = (f"M{cx} {cy}L{cx + tick_r * math.cos(a0):.1f} {cy + tick_r * math.sin(a0):.1f}"
+             f"A{tick_r} {tick_r} 0 0 1 {cx + tick_r * math.cos(a1):.1f} {cy + tick_r * math.sin(a1):.1f}Z")
+    d.add(f'<g class="sweep" style="transform-origin:{cx}px {cy}px"><path d="{wedge}" fill="#FFFFFF" fill-opacity=".05"/>'
+          f'<line x1="{cx}" y1="{cy}" x2="{cx + tick_r * math.cos(a1):.1f}" y2="{cy + tick_r * math.sin(a1):.1f}" '
+          f'stroke="#FFFFFF" stroke-opacity=".35"/></g>')
+    d.add(f'<circle cx="{cx}" cy="{cy}" r="3" fill="{C["text"]}"/>')
+    # orbiting projects: middle ring nearest (largest, brightest)
+    plan = [(1, 70, 1.0, -28, False), (2, 96, 0.78, 158, True), (0, 48, 0.88, 92, False)]
+    for k, ((orbit, dur, op, ang, rev), p) in enumerate(zip(plan, projects)):
         r, s = radii[orbit], sizes[orbit]
-        x = cx + r * math.cos(math.radians(ang)) - s / 2
-        y = cy + r * math.sin(math.radians(ang)) - s / 2
-        direction = "reverse" if rev else "normal"
-        counter = "normal" if rev else "reverse"
-        d.add(f'<g class="orb" style="transform-origin:{cx}px {cy}px;animation-duration:{dur}s;'
-              f'animation-direction:{direction}" opacity="{op}">'
-              f'<g class="up" style="animation-duration:{dur}s;animation-direction:{counter}">')
-        _icon_tile(d, round(x, 1), round(y, 1), s, ROOT / p["icon"], pad=max(4, s // 9), r=s // 4)
+        x = cx + r * math.cos(math.radians(ang))
+        y = cy + r * math.sin(math.radians(ang))
+        d.add(f'<g class="orb" opacity="{op}" style="transform-origin:{cx}px {cy}px;animation-duration:{dur}s;'
+              f'animation-direction:{"reverse" if rev else "normal"}">'
+              f'<g class="up" style="animation-duration:{dur}s;animation-direction:{"normal" if rev else "reverse"}">')
+        _round_icon(d, round(x, 1), round(y, 1), s, ROOT / p["icon"], f"oc{k}")
         d.add("</g></g>")
     return d.render()
 
 
-# ------------------------------------------------------------- capabilities
+# ------------------------------------------------------------ capabilities
 def capabilities(cfg: dict, mobile: bool = False) -> str:
     caps = cfg["capabilities"]
     desc = "Capabilities pipeline: " + "; ".join(
         f"{c['title']}: {', '.join(c['lines'])}" for c in caps) + ". Design carries extra weight."
-    period = 6.0
+    period = 6.5
     if mobile:
-        return _capabilities_mobile(cfg, caps, desc, period)
-    widths = [188 if c.get("focus") else 150 for c in caps]
-    gap = 14
-    x0 = (W - (sum(widths) + gap * (len(caps) - 1))) / 2
-    xs, x = [], x0
-    for wd in widths:
-        xs.append(x)
-        x += wd + gap
-    centers = [xs[i] + widths[i] / 2 for i in range(len(caps))]
-    d = Doc(W, 316, "Capabilities: plan, orchestrate, build, design, ship", desc)
-    d.panel()
-    _header(d, "Capabilities", "idea → shipped release")
-    line_y, card_y, card_h = 92, 116, 172
-    d.add(f'<line x1="{centers[0]}" y1="{line_y}" x2="{centers[-1]}" y2="{line_y}" '
-          f'stroke="{C["border"]}" stroke-width="2"/>')
-    travel = centers[-1] - centers[0]
-    d.style(f"@keyframes sig{{0%{{transform:translateX(0);opacity:1}}"
-            f"78%{{transform:translateX({travel:.0f}px);opacity:1}}"
-            f"90%,100%{{transform:translateX({travel:.0f}px);opacity:0}}}}"
-            f".sig{{animation:sig {period}s {EASE} infinite}}"
-            "@keyframes ping{0%,100%{transform:scale(1);opacity:.0}6%{transform:scale(1.9);opacity:.5}"
-            "18%{transform:scale(2.6);opacity:0}}"
-            f".ping{{transform-box:fill-box;transform-origin:center;opacity:0;animation:ping {period}s ease-out infinite}}")
+        return _cap_mobile(caps, desc, period)
+    pad = 28
+    widths = [190 if c.get("focus") else (W - 2 * pad - 190) / 4 for c in caps]
+    xs = [pad + sum(widths[:i]) for i in range(len(caps))]
+    H, line_y, top = 300, 96, 118
+    d = Doc(W, H, "Capabilities: plan, orchestrate, build, design, ship", desc)
+    frame(d, "02", "Capabilities", "from idea to shipped release")
+    nodes = [xs[i] + 18 for i in range(len(caps))]
+    travel = nodes[-1] - nodes[0]
+    d.style(f"@keyframes sig{{0%{{transform:translateX(0);opacity:1}}80%{{transform:translateX({travel:.0f}px);opacity:1}}"
+            f"92%,100%{{transform:translateX({travel:.0f}px);opacity:0}}}}.sig{{animation:sig {period}s {EASE} infinite}}"
+            "@keyframes lit{0%,100%{fill:#0D0D0D}4%,14%{fill:#FFFFFF}24%{fill:#0D0D0D}}"
+            f".lit{{animation:lit {period}s linear infinite}}")
+    d.add(f'<line x1="{nodes[0]}" y1="{line_y}" x2="{W - pad}" y2="{line_y}" stroke="{C["border"]}" stroke-width="1.5"/>')
     for i, c in enumerate(caps):
-        focus = bool(c.get("focus"))
-        cxn, wd, x = centers[i], widths[i], xs[i]
-        delay = (centers[i] - centers[0]) / travel * period * 0.78
-        # node on the line
-        d.add(f'<circle class="ping" cx="{cxn}" cy="{line_y}" r="7" fill="none" stroke="{C["text"]}" '
-              f'style="animation-delay:{delay:.2f}s"/>')
-        d.add(f'<circle cx="{cxn}" cy="{line_y}" r="{7 if focus else 5}" fill="{C["text"] if focus else C["card"]}" '
-              f'stroke="{C["text"] if focus else C["text2"]}" stroke-width="1.5"/>')
-        d.add(f'<line x1="{cxn}" y1="{line_y + 8}" x2="{cxn}" y2="{card_y}" stroke="{C["border"]}"/>')
-        # card
-        stroke = 'stroke="#FFFFFF" stroke-opacity=".55"' if focus else f'stroke="{C["border"]}"'
-        d.add(f'<rect x="{x}" y="{card_y}" width="{wd}" height="{card_h}" rx="12" '
-              f'fill="{C["raised"] if focus else C["base"]}" {stroke}/>')
-        d.text(x + 16, card_y + 26, f"0{i + 1}", 11, "mono", C["text2"])
-        if focus:
-            tw = text_width("focus", 10, "mono") + 16
-            d.add(f'<rect x="{x + wd - 16 - tw}" y="{card_y + 13}" width="{tw}" height="18" rx="9" '
-                  f'fill="{C["text"]}"/>')
-            d.text(x + wd - 16 - tw / 2, card_y + 25.5, "focus", 10, "mono", C["base"], anchor="middle")
-        d.text(x + 16, card_y + 56, c["title"], 19 if focus else 16, "sans-semi")
-        ty = card_y + 84
+        f = bool(c.get("focus"))
+        x, wd = xs[i], widths[i]
+        if f:
+            d.add(f'<rect x="{x}" y="{line_y - 22}" width="{wd}" height="{H - 36 - line_y + 22}" fill="{C["raised"]}"/>'
+                  f'<rect x="{x}" y="{line_y - 22}" width="{wd}" height="2" fill="{C["text"]}"/>')
+        if i:
+            d.add(f'<line x1="{x}" y1="{top}" x2="{x}" y2="{H - 36}" stroke="{C["border"]}"/>')
+        delay = (nodes[i] - nodes[0]) / travel * period * 0.8
+        node_r = 6 if f else 4.5
+        d.add(f'<rect x="{nodes[i] - node_r}" y="{line_y - node_r}" width="{node_r * 2}" height="{node_r * 2}" '
+              f'fill="{C["text"] if f else C["card"]}" stroke="{C["text"] if f else C["text2"]}" '
+              f'transform="rotate(45 {nodes[i]} {line_y})"/>')
+        if not f:
+            d.add(f'<rect class="lit" style="animation-delay:{delay:.2f}s" x="{nodes[i] - 2}" y="{line_y - 2}" '
+                  f'width="4" height="4" fill="{C["card"]}" transform="rotate(45 {nodes[i]} {line_y})"/>')
+        tx = x + 18
+        d.text(tx + 18, line_y + 4, f"0{i + 1}", 10.5, "mono", C["text"] if f else C["text2"])
+        d.text(tx, top + 32, c["title"], 22 if f else 17, "sans-semi", spacing=-0.4)
+        ty = top + 62
         for ln in c["lines"]:
-            for part in wrap(ln, 12.5, wd - 32):
-                d.text(x + 16, ty, part, 12.5, "sans", C["text"] if focus else C["text2"])
+            for part in wrap(ln, 12.5, wd - 34):
+                d.text(tx, ty, part, 12.5, "sans", C["text"] if f else C["text2"])
                 ty += 18
-    d.add(f'<g class="sig"><circle cx="{centers[0]}" cy="{line_y}" r="11" fill="{C["text"]}" opacity=".12"/>'
-          f'<circle cx="{centers[0]}" cy="{line_y}" r="4" fill="{C["text"]}"/></g>')
+    d.add(f'<g class="sig"><rect x="{nodes[0] - 4}" y="{line_y - 4}" width="8" height="8" fill="{C["text"]}" '
+          f'transform="rotate(45 {nodes[0]} {line_y})"/></g>')
     return d.render()
 
 
-def _capabilities_mobile(cfg, caps, desc, period):
-    lx, cx0, cw = 34, 58, MW - 58 - 18
-    blocks, y = [], 74
+def _cap_mobile(caps, desc, period):
+    pad, lx = 20, 30
+    blocks, y = [], 78
     for c in caps:
-        lines = [p for ln in c["lines"] for p in wrap(ln, 12.5, cw - 32)]
-        hgt = 58 + 18 * len(lines) + (8 if c.get("focus") else 0)
+        lines = [p for ln in c["lines"] for p in wrap(ln, 12.5, MW - 2 * pad - 40)]
+        hgt = 46 + 18 * len(lines) + (6 if c.get("focus") else 0)
         blocks.append((y, hgt, lines))
-        y += hgt + 12
-    H = y + 6
+        y += hgt + 8
+    H = y + 12
     d = Doc(MW, H, "Capabilities: plan, orchestrate, build, design, ship", desc)
-    d.panel()
-    _header(d, "Capabilities", "", x=20)
-    mids = [b[0] + 28 for b in blocks]
+    frame(d, "02", "Capabilities", "", pad=pad)
+    mids = [b[0] + 22 for b in blocks]
     travel = mids[-1] - mids[0]
-    d.add(f'<line x1="{lx}" y1="{mids[0]}" x2="{lx}" y2="{mids[-1]}" stroke="{C["border"]}" stroke-width="2"/>')
-    d.style(f"@keyframes sig{{0%{{transform:translateY(0);opacity:1}}78%{{transform:translateY({travel:.0f}px);opacity:1}}"
-            f"90%,100%{{transform:translateY({travel:.0f}px);opacity:0}}}}.sig{{animation:sig {period}s {EASE} infinite}}")
+    d.style(f"@keyframes sig{{0%{{transform:translateY(0);opacity:1}}80%{{transform:translateY({travel:.0f}px);opacity:1}}"
+            f"92%,100%{{transform:translateY({travel:.0f}px);opacity:0}}}}.sig{{animation:sig {period}s {EASE} infinite}}")
+    d.add(f'<line x1="{lx}" y1="{mids[0]}" x2="{lx}" y2="{mids[-1]}" stroke="{C["border"]}" stroke-width="1.5"/>')
     for i, (c, (by, bh, lines)) in enumerate(zip(caps, blocks)):
-        focus = bool(c.get("focus"))
-        d.add(f'<circle cx="{lx}" cy="{mids[i]}" r="{7 if focus else 5}" fill="{C["text"] if focus else C["card"]}" '
-              f'stroke="{C["text"] if focus else C["text2"]}" stroke-width="1.5"/>')
-        stroke = 'stroke="#FFFFFF" stroke-opacity=".55"' if focus else f'stroke="{C["border"]}"'
-        d.add(f'<rect x="{cx0}" y="{by}" width="{cw}" height="{bh}" rx="12" '
-              f'fill="{C["raised"] if focus else C["base"]}" {stroke}/>')
-        d.text(cx0 + 16, by + 34, c["title"], 18 if focus else 16, "sans-semi")
-        d.text(cx0 + cw - 16, by + 33, ("focus · " if focus else "") + f"0{i + 1}", 11, "mono",
-               C["text"] if focus else C["text2"], anchor="end")
-        ty = by + 58
+        f = bool(c.get("focus"))
+        if f:
+            d.add(f'<rect x="{lx + 14}" y="{by}" width="{MW - pad - lx - 14}" height="{bh}" fill="{C["raised"]}"/>'
+                  f'<rect x="{lx + 14}" y="{by}" width="2" height="{bh}" fill="{C["text"]}"/>')
+        nr = 6 if f else 4.5
+        d.add(f'<rect x="{lx - nr}" y="{mids[i] - nr}" width="{nr * 2}" height="{nr * 2}" '
+              f'fill="{C["text"] if f else C["card"]}" stroke="{C["text"] if f else C["text2"]}" '
+              f'transform="rotate(45 {lx} {mids[i]})"/>')
+        tx = lx + 28
+        d.text(tx, by + 28, c["title"], 19 if f else 16, "sans-semi")
+        d.text(MW - pad - 10, by + 27, f"0{i + 1}", 10.5, "mono", C["text"] if f else C["text2"], anchor="end")
+        ty = by + 50
         for part in lines:
-            d.text(cx0 + 16, ty, part, 12.5, "sans", C["text"] if focus else C["text2"])
-            ty += 18
-    d.add(f'<g class="sig"><circle cx="{lx}" cy="{mids[0]}" r="10" fill="{C["text"]}" opacity=".12"/>'
-          f'<circle cx="{lx}" cy="{mids[0]}" r="4" fill="{C["text"]}"/></g>')
+            d.text(tx, ty, part, 12.5, "sans", C["text"] if f else C["text2"]); ty += 18
+    d.add(f'<g class="sig"><rect x="{lx - 4}" y="{mids[0] - 4}" width="8" height="8" fill="{C["text"]}" '
+          f'transform="rotate(45 {lx} {mids[0]})"/></g>')
     return d.render()
 
 
-# -------------------------------------------------------------------- stack
-def _lum(hex_):
-    r, g, b = (int(hex_[i:i + 2], 16) / 255 for i in (0, 2, 4))
+# ------------------------------------------------------------------- stack
+def _lum(h):
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def _tech_tile(d: Doc, x, y, name, icons, delay):
-    """48px tile + name below. Items without an official icon in Simple Icons
-    get a text mark instead of an invented glyph."""
-    d.add(f'<g class="fl" style="animation-delay:{delay:.2f}s">')
+def _chip(d: Doc, x, y, name, icons, delay):
     ic = icons.get(name)
+    tw = text_width(name, 12.5)
+    w = (40 if ic else 16) + tw + 14
+    d.add(f'<g class="fl" style="animation-delay:{delay:.2f}s">'
+          f'<rect x="{x}" y="{y}" width="{w:.1f}" height="36" rx="{R}" fill="{C["base"]}" stroke="{C["border"]}"/>')
     if ic:
         fill = "#FFFFFF" if _lum(ic["hex"]) < 0.18 else f'#{ic["hex"]}'
-        d.add(f'<rect x="{x}" y="{y}" width="48" height="48" rx="12" fill="{C["raised"]}" stroke="{C["border"]}"/>'
-              f'<svg x="{x + 12}" y="{y + 12}" width="24" height="24" viewBox="0 0 24 24">'
-              f'<path fill="{fill}" d="{ic["path"]}"/></svg>')
-    else:
-        # no official brand icon available: show a plain text mark, never a made-up glyph
-        mark = {"OpenAI API": "API", "Cloudflare R2": "R2"}.get(name, name[:3].upper())
-        d.add(f'<rect x="{x}" y="{y}" width="48" height="48" rx="12" fill="{C["raised"]}" stroke="{C["border"]}"/>')
-        d.text(x + 24, y + 28.5, mark, 11, "mono", C["text"], anchor="middle")
-    d.add("</g>")
-    words = name.split(" ", 1) if text_width(name, 10.5) > 88 else [name]
-    for j, part in enumerate(words):
-        d.text(x + 24, y + 66 + j * 13, part, 10.5, "sans", C["text2"], anchor="middle")
+        d.add(f'<svg x="{x + 12}" y="{y + 9}" width="18" height="18" viewBox="0 0 24 24"><path fill="{fill}" d="{ic["path"]}"/></svg>')
+        d.add("</g>")
+        d.text(x + 40, y + 22.5, name, 12.5, "sans", C["text"])
+    else:  # no official icon: plain text chip, no invented glyph
+        d.add("</g>")
+        d.text(x + 16, y + 22.5, name, 12.5, "sans", C["text"])
+    return w
 
 
 def stack(cfg: dict, icons: dict, mobile: bool = False) -> str:
     groups = cfg["stack"]
     desc = "Tech stack. " + " ".join(f"{g['group']}: {', '.join(g['items'])}." for g in groups)
-    d_style = FLOAT + ".fl{animation:fl 6s ease-in-out infinite}"
-    if mobile:
-        per_row, col = 4, 96
-        H = 60 + sum(30 + ((len(g["items"]) + per_row - 1) // per_row) * 92 for g in groups) + 4
-        d = Doc(MW, H, "Tech stack", desc)
-        d.panel(); d.style(d_style)
-        _header(d, "Tech stack", "", x=20)
-        y, k = 66, 0
-        for g in groups:
-            d.text(20, y + 12, g["group"].lower(), 11, "mono", C["text2"])
-            y += 26
-            for i, name in enumerate(g["items"]):
-                r, c = divmod(i, per_row)
-                _tech_tile(d, 18 + c * col + (col - 48) / 2, y + r * 92, name, icons, (k % 7) * 0.55)
-                k += 1
-            y += ((len(g["items"]) + per_row - 1) // per_row) * 92 + 4
-        return d.render()
-    row_h, col, x0 = 92, 92, 196
-    H = 64 + row_h * len(groups) + 8
-    d = Doc(W, H, "Tech stack", desc)
-    d.panel(); d.style(d_style)
-    _header(d, "Tech stack", "grouped by where it runs")
+    w = MW if mobile else W
+    pad = 20 if mobile else 28
+    label_w = 0 if mobile else 150
+    max_x = w - pad
+    # layout pass
+    rows, y = [], 78
+    for g in groups:
+        if mobile:
+            y += 22
+        x, line_y, items = pad + label_w, y, []
+        for name in g["items"]:
+            cw = (40 if icons.get(name) else 16) + text_width(name, 12.5) + 14
+            if x + cw > max_x:
+                x, line_y = pad + label_w, line_y + 44
+            items.append((x, line_y, name))
+            x += cw + 8
+        rows.append((g, y, items))
+        y = line_y + 44 + (14 if not mobile else 10)
+    H = y + 8
+    d = Doc(w, H, "Tech stack", desc)
+    frame(d, "03", "Tech stack", "" if mobile else f"{sum(len(g['items']) for g in groups)} tools, 4 groups", pad=pad)
+    d.style(FLOAT + ".fl{animation:fl 7s ease-in-out infinite}")
     k = 0
-    for gi, g in enumerate(groups):
-        y = 70 + gi * row_h
-        d.text(28, y + 29, g["group"].lower(), 12, "mono", C["text2"])
-        if gi:
-            d.add(f'<line x1="28" y1="{y - 8}" x2="{W - 28}" y2="{y - 8}" stroke="{C["border"]}" stroke-opacity=".6"/>')
-        for i, name in enumerate(g["items"]):
-            _tech_tile(d, x0 + i * col + (col - 48) / 2, y, name, icons, (k % 7) * 0.55)
+    for gi, (g, gy, items) in enumerate(rows):
+        if mobile:
+            d.text(pad, gy - 8, g["group"].lower(), 11, "mono", C["text2"])
+        else:
+            d.text(pad, gy + 22, g["group"].lower(), 11.5, "mono", C["text2"])
+            if gi:
+                d.add(f'<line x1="{pad}" y1="{gy - 7.5}" x2="{w - pad}" y2="{gy - 7.5}" stroke="{C["border"]}" stroke-dasharray="2 4"/>')
+        for x, iy, name in items:
+            _chip(d, x, iy, name, icons, (k % 9) * 0.6)
             k += 1
     return d.render()
 
 
-# ----------------------------------------------------------------- projects
-def project_card(p: dict, meta: dict, mobile: bool = False) -> str:
-    stars = meta.get("stars")
-    lang = meta.get("language")
-    meta_line = " · ".join(x for x in (
-        None if stars is None else f"{stars} star{'s' if stars != 1 else ''}", lang) if x)
+# ---------------------------------------------------------------- projects
+def project_card(p: dict, meta: dict, idx: int, mobile: bool = False) -> str:
     live_host = p["live"].split("//", 1)[-1].rstrip("/") if p.get("live") else None
+    stats = [("stars", fmt_int(meta.get("stars"))), ("language", meta.get("language") or "N/A"),
+             ("last push", meta.get("pushed") or "N/A")]
     desc = (f"{p['name']}: {p['description']} Tech: {', '.join(p['tags'])}. "
-            f"{meta_line + '. ' if meta_line else ''}Repository github.com/{meta['full_name']}"
+            + ". ".join(f"{k} {v}" for k, v in stats) + f". Repository github.com/{meta['full_name']}"
             + (f"; live at {live_host}" if live_host else "") + ".")
+    code = f"P-0{idx}"
     if mobile:
         lines = wrap(p["description"], 13.5, MW - 40)[:4]
-        H = 132 + 20 * len(lines) + 40
+        H = 120 + 20 * len(lines) + 44 + 60
         d = Doc(MW, H, p["name"], desc)
-        d.panel()
-        _icon_tile(d, 20, 20, 60, ROOT / p["icon"], pad=6, r=14)
-        d.text(94, 46, p["name"], 20, "sans-semi")
-        if meta_line:
-            d.text(94, 68, meta_line, 11, "mono", C["text2"])
-        y = 112
+        frame(d, "", "", header=False)
+        _sq_icon(d, 20, 22, 56, ROOT / p["icon"])
+        d.text(92, 44, code, 10.5, "mono", C["text2"])
+        d.text(92, 68, p["name"], 21, "sans-semi", spacing=-0.4)
+        y = 110
         for ln in lines:
             d.text(20, y, ln, 13.5, "sans", C["text2"]); y += 20
-        _chips(d, 20, y - 2, p["tags"])
-        d.text(20, H - 18, live_host or f"github.com/{meta['full_name']}", 11, "mono", C["text2"])
+        _tags(d, 20, y - 4, p["tags"])
+        sy = y + 46
+        d.add(f'<line x1="20" y1="{sy - 18}" x2="{MW - 20}" y2="{sy - 18}" stroke="{C["border"]}"/>')
+        cw = (MW - 40) / 3
+        for j, (k, v) in enumerate(stats):
+            d.text(20 + j * cw, sy, k, 10, "mono", C["text2"])
+            d.text(20 + j * cw, sy + 18, v, 12, "mono")
         return d.render()
-    x = 172
-    lines = wrap(p["description"], 14, W - x - 40)[:2]
-    chip_y = 92 + 21 * (len(lines) - 1) + 18
-    H = max(172, chip_y + 24 + 28)
+    x, right = 156, 690
+    lines = wrap(p["description"], 14, right - x - 32)[:3]
+    H = max(176, 104 + 21 * len(lines) + 40)
     d = Doc(W, H, p["name"], desc)
-    d.panel()
-    _icon_tile(d, 28, (H - 116) / 2, 116, ROOT / p["icon"], pad=12, r=24)
-    d.text(x, 62, p["name"], 23, "sans-semi", spacing=-0.3)
-    if meta_line:
-        d.text(W - 28, 60, meta_line, 11, "mono", C["text2"], anchor="end")
-    y = 92
+    frame(d, "", "", header=False)
+    _sq_icon(d, 28, 28, 104, ROOT / p["icon"])
+    d.text(x, 44, code, 10.5, "mono", C["text2"])
+    d.text(x, 74, p["name"], 26, "sans-semi", spacing=-0.6)
+    y = 102
     for ln in lines:
         d.text(x, y, ln, 14, "sans", C["text2"]); y += 21
-    _chips(d, x, chip_y, p["tags"])
-    d.text(W - 28, chip_y + 17, live_host or f"github.com/{meta['full_name']}", 11, "mono", C["text2"], anchor="end")
+    _tags(d, x, y - 4, p["tags"])
+    # telemetry column
+    d.add(f'<line x1="{right}" y1="28" x2="{right}" y2="{H - 28}" stroke="{C["border"]}"/>')
+    for j, (k, v) in enumerate(stats):
+        ry = 46 + j * 38
+        d.text(right + 20, ry, k, 10, "mono", C["text2"])
+        d.text(right + 20, ry + 17, v, 13, "mono")
+    d.text(right + 20, H - 26, (live_host or meta['full_name'])[:28], 10, "mono", C["text2"])
     return d.render()
 
 
-def _chips(d: Doc, x, y, tags):
+def _tags(d: Doc, x, y, tags):
     for t in tags:
-        tw = text_width(t, 11, "mono") + 20
-        d.add(f'<rect x="{x}" y="{y}" width="{tw:.1f}" height="24" rx="12" fill="{C["raised"]}" stroke="{C["border"]}"/>')
-        d.text(x + tw / 2, y + 16, t, 11, "mono", C["text2"], anchor="middle")
-        x += tw + 8
+        tw = text_width(t, 10.5, "mono") + 16
+        d.add(f'<rect x="{x}" y="{y}" width="{tw:.1f}" height="22" rx="3" fill="none" stroke="{C["border"]}"/>')
+        d.text(x + tw / 2, y + 15, t, 10.5, "mono", C["text2"], anchor="middle")
+        x += tw + 6
 
 
 def small_build_card(b: dict) -> str:
     desc_txt = b.get("description") or "No description on GitHub."
-    d = Doc(288, 104, b["name"], f"{b['name']}: {desc_txt} {b.get('language') or ''}".strip())
-    d.panel(r=12)
-    d.text(18, 32, b["name"], 15, "sans-semi")
+    d = Doc(288, 108, b["name"], f"{b['name']}: {desc_txt} {b.get('language') or ''}".strip())
+    frame(d, "", "", header=False)
+    d.text(20, 34, b["name"], 15, "sans-semi")
     if b.get("language"):
-        d.text(270, 31, b["language"], 10.5, "mono", C["text2"], anchor="end")
-    y = 56
-    for ln in wrap(desc_txt, 12, 252)[:2]:
-        d.text(18, y, ln, 12, "sans", C["text2"]); y += 17
-    d.text(18, 92, f"github.com/{b['full_name']}"[:44], 10, "mono", C["text2"])
+        d.text(268, 33, b["language"], 10, "mono", C["text2"], anchor="end")
+    y = 58
+    for ln in wrap(desc_txt, 12, 248)[:2]:
+        d.text(20, y, ln, 12, "sans", C["text2"]); y += 17
     return d.render()
 
 
-# ------------------------------------------------------------ contributions
+# ----------------------------------------------------------- contributions
 def contributions(cal: dict | None, stats: dict, mobile: bool = False) -> str:
     w = MW if mobile else W
+    pad = 20 if mobile else 28
     total, cur, lng = stats.get("total"), stats.get("current_streak"), stats.get("longest_streak")
-    desc = (f"Contribution calendar, last 12 months: {fmt_int(total)} contributions, current streak "
-            f"{fmt_int(cur)} days, longest streak {fmt_int(lng)} days. Totals may include private contributions.")
+    desc = (f"Contributions, last 12 months: {fmt_int(total)}; current streak {fmt_int(cur)} days; "
+            f"longest streak {fmt_int(lng)} days. May include private contributions.")
     if mobile:
-        step, cell, gx, gy, H = 7.1, 5.6, 18, 74, 200
+        step, cell, gx = 7.1, 5.8, pad
     else:
-        step, cell, gx, gy, H = 14.5, 11, 60, 82, 246
+        step, cell, gx = 14.6, 11.6, 64
+    spark_y, spark_h = 92 if mobile else 96, 34
+    gy = spark_y + spark_h + 30
+    H = gy + 7 * step + (78 if mobile else 64)
     d = Doc(w, H, "Contributions, last 12 months", desc)
-    d.panel()
-    d.style(REVEAL + ".wk{animation:rv .45s ease backwards}")
-    _header(d, "Contributions", "last 12 months", x=20 if mobile else 28)
+    frame(d, "05", "Contributions", "last 12 months", pad=pad)
+    d.style(REVEAL + ".wk{animation:rv .35s ease backwards}" + GROWY +
+            ".sp{transform-box:fill-box;transform-origin:center bottom;animation:gy .6s ease backwards}")
     if not cal:
-        d.text(w / 2, H / 2, "N/A: contribution data unavailable", 13, "mono", C["text2"], anchor="middle")
+        d.text(w / 2, H / 2, "N/A: contribution data unavailable", 12, "mono", C["text2"], anchor="middle")
         return d.render()
     weeks = cal["weeks"]
-    # month labels
+    wk_tot = [sum(x["contributionCount"] for x in wk["contributionDays"]) for wk in weeks]
+    peak = max(wk_tot) or 1
+    # weekly volume sparkline (bars)
+    d.text(gx, spark_y - 10, f"weekly volume, peak {peak}", 10, "mono", C["text2"])
+    base = spark_y + spark_h
+    for i, t in enumerate(wk_tot):
+        bh = max(1, t / peak * spark_h)
+        d.add(f'<rect class="sp" style="animation-delay:{i * .015:.3f}s" x="{gx + i * step:.1f}" y="{base - bh:.1f}" '
+              f'width="{cell}" height="{bh:.1f}" fill="{"#FFFFFF" if t == peak else "#3F3F46"}"/>')
+    d.add(f'<line x1="{gx}" y1="{base + .5}" x2="{gx + len(weeks) * step - (step - cell):.1f}" y2="{base + .5}" stroke="{C["border"]}"/>')
     last_x, seen = -99, None
     for i, wk in enumerate(weeks):
-        first = dt.date.fromisoformat(wk["contributionDays"][0]["date"])
-        m = first.strftime("%b")
+        m = dt.date.fromisoformat(wk["contributionDays"][0]["date"]).strftime("%b").lower()
         if m != seen:
             x = gx + i * step
             if x - last_x > (26 if mobile else 30):
-                d.text(x, gy - 9, m, 9 if mobile else 10, "mono", C["text2"])
+                d.text(x, gy - 8, m, 9 if mobile else 10, "mono", C["text2"])
                 last_x = x
             seen = m
     if not mobile:
-        for row, lab in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
-            d.text(26, gy + row * step + cell - 1.5, lab, 9.5, "mono", C["text2"])
+        for row, lab in ((1, "mon"), (3, "wed"), (5, "fri")):
+            d.text(pad, gy + row * step + cell - 2, lab, 9.5, "mono", C["text2"])
     lvl = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
     for i, wk in enumerate(weeks):
-        d.add(f'<g class="wk" style="animation-delay:{i * 0.022:.3f}s">')
+        d.add(f'<g class="wk" style="animation-delay:{i * 0.02:.3f}s">')
         for day in wk["contributionDays"]:
-            row = dt.date.fromisoformat(day["date"]).isoweekday() % 7  # Sunday=0
-            fill = LEVELS[lvl.get(day["contributionLevel"], 0)]
-            d.add(f'<rect x="{gx + i * step:.1f}" y="{gy + row * step:.1f}" width="{cell}" height="{cell}" '
-                  f'rx="{cell / 4:.1f}" fill="{fill}"><title>{day["date"]}: {day["contributionCount"]}</title></rect>')
+            row = dt.date.fromisoformat(day["date"]).isoweekday() % 7
+            d.add(f'<rect x="{gx + i * step:.1f}" y="{gy + row * step:.1f}" width="{cell}" height="{cell}" rx="1.5" '
+                  f'fill="{LEVELS[lvl.get(day["contributionLevel"], 0)]}"><title>{day["date"]}: {day["contributionCount"]}</title></rect>')
         d.add("</g>")
-    sy = gy + 7 * step + (30 if mobile else 34)
+    sy = gy + 7 * step + 38
     items = [(fmt_int(total), "contributions"), (fmt_int(cur), "current streak, days"),
              (fmt_int(lng), "longest streak, days")]
+    d.add(f'<line x1="{pad}" y1="{sy - 26}" x2="{w - pad}" y2="{sy - 26}" stroke="{C["border"]}"/>')
     if mobile:
-        colw = (w - 40) / 3
+        cw = (w - 2 * pad) / 3
         for j, (v, lab) in enumerate(items):
-            d.text(20 + j * colw, sy, v, 18, "sans-semi")
-            d.text(20 + j * colw, sy + 18, lab.replace(", days", ""), 10, "mono", C["text2"])
+            d.text(pad + j * cw, sy, v, 18, "sans-semi")
+            d.text(pad + j * cw, sy + 18, lab.replace(", days", ""), 9.5, "mono", C["text2"])
     else:
-        x = 28
+        x = pad
         for v, lab in items:
             d.text(x, sy, v, 20, "sans-semi")
             vw = text_width(v, 20, "sans-semi")
-            d.text(x + vw + 8, sy - 1, lab, 11, "mono", C["text2"])
-            x += vw + 8 + text_width(lab, 11, "mono") + 36
-        lx = W - 28 - (5 * 15) - 34
+            d.text(x + vw + 8, sy - 1, lab, 10.5, "mono", C["text2"])
+            x += vw + 8 + text_width(lab, 10.5, "mono") + 34
+        lx = w - pad - 5 * 15 - 30
         d.text(lx - 8, sy - 1, "less", 10, "mono", C["text2"], anchor="end")
         for k, col in enumerate(LEVELS):
-            d.add(f'<rect x="{lx + k * 15}" y="{sy - 11}" width="11" height="11" rx="2.5" fill="{col}"/>')
-        d.text(lx + 5 * 15 + 4, sy - 1, "more", 10, "mono", C["text2"])
+            d.add(f'<rect x="{lx + k * 15}" y="{sy - 11}" width="11" height="11" rx="1.5" fill="{col}"/>')
+        d.text(lx + 79, sy - 1, "more", 10, "mono", C["text2"])
     return d.render()
 
 
-# ---------------------------------------------------------------- languages
-def languages(langs: list[tuple[str, int]] | None, note: str, mobile: bool = False) -> str:
+# --------------------------------------------------------------- languages
+SHADES = ["#FFFFFF", "#D4D4D8", "#A1A1AA", "#71717A", "#52525B", "#3F3F46"]
+
+
+def languages(langs, note: str, mobile: bool = False) -> str:
     w = MW if mobile else W
+    pad = 20 if mobile else 28
     total = sum(b for _, b in langs) if langs else 0
-    shown = langs[:14] if langs else []
-    rest = langs[14:] if langs else []
-    if rest:
-        shown = shown + [(f"Other ({len(rest)} languages)", sum(b for _, b in rest))]
-    desc = "Languages by bytes across public non-fork repositories: " + "; ".join(
-        f"{n} {b / total * 100:.1f}% ({fmt_bytes(b)})" for n, b in shown) + "." if total else "Languages: N/A."
-    row = 30
-    H = 70 + row * max(len(shown), 1) + (58 if mobile else 44)
+    shown = list(langs[:12]) if langs else []
+    if langs and len(langs) > 12:
+        shown.append((f"Other ({len(langs) - 12})", sum(b for _, b in langs[12:])))
+    desc = ("Languages by bytes across public non-fork repositories: " + "; ".join(
+        f"{n} {b / total * 100:.1f}% ({fmt_bytes(b)})" for n, b in shown) + ".") if total else "Languages: N/A."
+    row = 27
+    note_lines = wrap(note, 10, w - 2 * pad, "mono")
+    H = 120 + row * max(len(shown), 1) + 16 * len(note_lines) + 20
     d = Doc(w, H, "Languages by bytes", desc)
-    d.panel()
-    d.style(GROW + ".bar{transform-box:fill-box;transform-origin:left center;animation:gr .9s "
-            f"{EASE} backwards}}")
-    px = 20 if mobile else 28
-    _header(d, "Languages", f"{fmt_bytes(total)} total" if total else "", x=px)
+    frame(d, "06", "Languages", f"{fmt_bytes(total)} of code" if total else "", pad=pad)
+    d.style(GROW + f".bar{{transform-box:fill-box;transform-origin:left center;animation:gr 1s {EASE} backwards}}")
     if not shown:
-        d.text(w / 2, 100, "N/A: language data unavailable", 13, "mono", C["text2"], anchor="middle")
+        d.text(w / 2, H / 2, "N/A: language data unavailable", 12, "mono", C["text2"], anchor="middle")
         return d.render()
-    if mobile:
-        nx, bx, bw, pxr = px, 132, 150, w - px
-    else:
-        nx, bx, bw, pxr = px, 220, 450, w - px
-    for i, (name, b) in enumerate(shown):
-        y = 76 + i * row
-        pct = b / total * 100
-        label = name if text_width(name, 13) < bx - nx - 10 else name[:14] + "…"
-        d.text(nx, y + 9, label, 12.5 if mobile else 13, "sans", C["text"])
-        d.add(f'<rect x="{bx}" y="{y}" width="{bw}" height="8" rx="4" fill="#161616"/>')
-        fw = max(bw * pct / 100, 2)
-        shade = "#FFFFFF" if i == 0 else "#D4D4D8" if i < 3 else "#A1A1AA"
-        d.add(f'<rect class="bar" style="animation-delay:{i * 0.07:.2f}s" x="{bx}" y="{y}" '
-              f'width="{fw:.1f}" height="8" rx="4" fill="{shade}"/>')
-        if mobile:
-            d.text(pxr, y + 9, f"{pct:.1f}% · {fmt_bytes(b)}", 10.5, "mono", C["text2"], anchor="end")
-        else:
-            d.text(bx + bw + 70, y + 9, f"{pct:.1f}%", 12, "mono", C["text"], anchor="end")
-            d.text(pxr, y + 9, fmt_bytes(b), 12, "mono", C["text2"], anchor="end")
-    ny = 76 + len(shown) * row + 14
-    for j, ln in enumerate(wrap(note, 10.5, w - 2 * px, "mono")):
-        d.text(px, ny + j * 15, ln, 10.5, "mono", C["text2"])
+    # spectrum bar
+    bx, bw, by = pad, w - 2 * pad, 78
+    x = bx
+    for i, (n, b) in enumerate(shown):
+        sw = bw * b / total
+        d.add(f'<rect class="bar" style="animation-delay:{i * .06:.2f}s" x="{x:.1f}" y="{by}" width="{max(sw - 1.5, .8):.1f}" '
+              f'height="14" fill="{SHADES[min(i, len(SHADES) - 1)]}"/>')
+        x += sw
+    # readout table
+    ty = 122
+    c_pct = w - pad - (78 if mobile else 120)
+    for i, (n, b) in enumerate(shown):
+        y = ty + i * row
+        sh = SHADES[min(i, len(SHADES) - 1)]
+        d.add(f'<rect x="{pad}" y="{y - 9}" width="9" height="9" fill="{sh}"/>')
+        d.text(pad + 20, y, n, 12.5, "sans", C["text"])
+        if not mobile:
+            lead_x1 = pad + 20 + text_width(n, 12.5) + 10
+            d.add(f'<line x1="{lead_x1:.0f}" y1="{y - 4}" x2="{c_pct - 64}" y2="{y - 4}" stroke="{C["border"]}" stroke-dasharray="1 4"/>')
+        d.text(c_pct, y, f"{b / total * 100:.1f}%", 12, "mono", C["text"], anchor="end")
+        d.text(w - pad, y, fmt_bytes(b), 12 if not mobile else 11, "mono", C["text2"], anchor="end")
+    ny = ty + len(shown) * row + 6
+    d.add(f'<line x1="{pad}" y1="{ny - 12}" x2="{w - pad}" y2="{ny - 12}" stroke="{C["border"]}"/>')
+    for j, ln in enumerate(note_lines):
+        d.text(pad, ny + 6 + j * 15, ln, 10, "mono", C["text2"])
     return d.render()
 
 
-# ----------------------------------------------------------------- activity
+# ---------------------------------------------------------------- activity
 def activity(a: dict, rows: list[dict], mobile: bool = False) -> str:
     tiles = [
-        ("Public repos", a.get("public_repos"), "public"),
-        ("Stars received", a.get("stars"), "non-fork repos"),
-        ("Forks received", a.get("forks"), "non-fork repos"),
-        ("Commits", a.get("commits"), "public, search index"),
-        ("Pull requests", a.get("prs"), "public"),
-        ("Issues", a.get("issues"), "public"),
-        ("Contributions, all time", a.get("contrib_all"),
+        ("public repos", a.get("public_repos"), "public"),
+        ("stars received", a.get("stars"), "non-fork repos"),
+        ("forks received", a.get("forks"), "non-fork repos"),
+        ("commits", a.get("commits"), "public, search index"),
+        ("pull requests", a.get("prs"), "public"),
+        ("issues", a.get("issues"), "public"),
+        ("contributions, all time", a.get("contrib_all"),
          "may include private" + (", partial" if a.get("contrib_all_partial") else "")),
-        ("Contributions, 12 months", a.get("contrib_year"), "may include private"),
+        ("contributions, 12 months", a.get("contrib_year"), "may include private"),
     ]
     desc = "Activity. " + "; ".join(f"{t}: {fmt_int(v)} ({n})" for t, v, n in tiles) + ". Projects: " + "; ".join(
         f"{r['name']} {fmt_int(r['commits'])} commits by me, {fmt_int(r['stars'])} stars, last push {r['pushed'] or 'N/A'}"
         for r in rows) + "."
     w = MW if mobile else W
-    px = 20 if mobile else 28
+    pad = 20 if mobile else 28
     cols = 2 if mobile else 4
-    gap = 10
-    tw = (w - 2 * px - gap * (cols - 1)) / cols
-    th = 78
-    trows = (len(tiles) + cols - 1) // cols
-    ty0 = 64
-    table_y = ty0 + trows * (th + gap) + 18
-    H = table_y + 34 + 36 * len(rows) + 46
+    cw = (w - 2 * pad) / cols
+    ch = 84
+    nrows = (len(tiles) + cols - 1) // cols
+    t0 = 70
+    table_y = t0 + nrows * ch + 26
+    H = table_y + 30 + 36 * len(rows) + 50
     d = Doc(w, H, "Activity", desc)
-    d.panel()
-    _header(d, "Activity", "" if mobile else "public GitHub data", x=px)
+    frame(d, "07", "Activity", "" if mobile else "public GitHub data", pad=pad)
     for i, (label, val, note) in enumerate(tiles):
         r, c = divmod(i, cols)
-        x, y = px + c * (tw + gap), ty0 + r * (th + gap)
-        d.add(f'<rect x="{x:.1f}" y="{y}" width="{tw:.1f}" height="{th}" rx="10" fill="{C["base"]}" stroke="{C["border"]}"/>')
-        d.text(x + 14, y + 22, label, 11.5, "sans", C["text2"])
-        d.text(x + 14, y + 51, fmt_int(val), 22, "sans-semi", C["text"] if val is not None else C["text2"])
-        d.text(x + 14, y + 68, note, 9.5, "mono", C["text2"])
-    # table
-    if mobile:
-        colx = [px, 200, 280, w - px]
-    else:
-        colx = [px, 380, 540, w - px]
-    heads = ["Project", "My commits", "Stars", "Last push"]
-    for j, hd in enumerate(heads):
-        anchor = "end" if j == 3 else "start"
-        d.text(colx[j], table_y + 12, hd, 11, "mono", C["text2"], anchor=anchor)
-    d.add(f'<line x1="{px}" y1="{table_y + 24}" x2="{w - px}" y2="{table_y + 24}" stroke="{C["border"]}"/>')
+        x, y = pad + c * cw, t0 + r * ch
+        if c:
+            d.add(f'<line x1="{x:.1f}" y1="{y + 8}" x2="{x:.1f}" y2="{y + ch - 10}" stroke="{C["border"]}"/>')
+        if r:
+            d.add(f'<line x1="{x + (0 if c == 0 else 12):.1f}" y1="{y}" x2="{x + cw - 12:.1f}" y2="{y}" stroke="{C["border"]}" stroke-dasharray="2 4"/>')
+        ix = x + (0 if c == 0 else 16)
+        d.text(ix, y + 26, label, 10.5, "mono", C["text2"])
+        d.text(ix, y + 58, fmt_int(val), 26, "sans-semi", C["text"] if val is not None else C["text2"], spacing=-0.6)
+        d.text(ix, y + 75, note, 9.5, "mono", C["text2"])
+    colx = [pad, 200, 280, w - pad] if mobile else [pad, 400, 560, w - pad]
+    d.add(f'<rect x="{pad}" y="{table_y - 4}" width="{w - 2 * pad}" height="28" fill="{C["raised"]}"/>')
+    for j, hd in enumerate(["project", "my commits", "stars", "last push"]):
+        d.text(colx[j] + (10 if j == 0 else 0) - (10 if j == 3 else 0), table_y + 14, hd, 10.5, "mono",
+               C["text2"], anchor="end" if j == 3 else "start")
     for i, r in enumerate(rows):
         y = table_y + 52 + i * 36
-        d.text(colx[0], y, r["name"], 13.5, "sans-semi")
+        d.text(colx[0] + 10, y, r["name"], 13.5, "sans-semi")
         d.text(colx[1], y, fmt_int(r["commits"]), 13, "mono", C["text"] if r["commits"] is not None else C["text2"])
-        d.text(colx[2], y, fmt_int(r["stars"]), 13, "mono")
-        d.text(colx[3], y, r["pushed"] or "N/A", 13, "mono", C["text2"], anchor="end")
-        if i < len(rows) - 1:
-            d.add(f'<line x1="{px}" y1="{y + 14}" x2="{w - px}" y2="{y + 14}" stroke="{C["border"]}" stroke-opacity=".5"/>')
-    note = ("My commits: commits on the default branch linked to this account. "
-            "N/A means the API did not return the figure.")
-    for j, ln in enumerate(wrap(note, 10, w - 2 * px, "mono")):
-        d.text(px, H - 30 + j * 14 - (14 if mobile and len(wrap(note, 10, w - 2 * px, 'mono')) > 2 else 0),
-               ln, 10, "mono", C["text2"])
+        d.text(colx[2], y, fmt_int(r["stars"]), 13, "mono", C["text"] if r["stars"] is not None else C["text2"])
+        d.text(colx[3] - 10, y, r["pushed"] or "N/A", 13, "mono", C["text2"], anchor="end")
+        d.add(f'<line x1="{pad}" y1="{y + 14}" x2="{w - pad}" y2="{y + 14}" stroke="{C["border"]}" stroke-opacity=".6"/>')
+    note = "my commits: default-branch commits linked to this account. N/A: the API did not return the figure."
+    nl = wrap(note, 10, w - 2 * pad, "mono")
+    for j, ln in enumerate(nl):
+        d.text(pad, H - 18 - (len(nl) - 1 - j) * 14, ln, 10, "mono", C["text2"])
     return d.render()

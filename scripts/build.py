@@ -134,20 +134,27 @@ class Builder:
         if repos is not None:
             self.stats["repos_counted"] = sorted(r["name"] for r in own)
 
-        # static panels
-        self.emit("hero", lambda m: panels.hero(cfg, m))
+        # hero carries live readouts from the repo list
+        hs = {}
+        if repos is not None:
+            pushes = [r["pushed_at"][:10] for r in own if r.get("pushed_at")]
+            hs = {"public_repos": sum(1 for r in repos if not r.get("private")),
+                  "last_push": max(pushes) if pushes else None}
+        self.emit("hero", lambda m: panels.hero(cfg, hs, m), required_ok=repos is not None)
         self.emit("capabilities", lambda m: panels.capabilities(cfg, m))
         self.emit("stack", lambda m: panels.stack(cfg, self.icons, m))
 
         # projects
         metas = {}
-        for p in cfg["projects"]:
+        for idx, p in enumerate(cfg["projects"], 1):
             r = by_name.get(p["repo"].lower())
             meta = {"full_name": f"{self.user}/{p['repo']}",
                     "stars": r["stargazers_count"] if r else None,
-                    "language": r["language"] if r else None}
+                    "language": r["language"] if r else None,
+                    "pushed": r["pushed_at"][:10] if r and r.get("pushed_at") else None}
             metas[p["key"]] = (meta, r)
-            self.emit(f"project-{p['key']}", lambda m, p=p, meta=meta: panels.project_card(p, meta, m))
+            self.emit(f"project-{p['key']}", lambda m, p=p, meta=meta, idx=idx: panels.project_card(p, meta, idx, m),
+                      required_ok=repos is not None)
 
         # more builds: only repos that exist, are public and not forks
         more = []
