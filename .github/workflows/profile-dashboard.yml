@@ -57,8 +57,3 @@ jobs:
     paths:
       - "scripts/**"
       - ".github/workflows/profile-dashboard.yml"
-
-
-
-
-
