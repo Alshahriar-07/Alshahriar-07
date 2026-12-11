@@ -52,3 +52,13 @@ jobs:
         if: steps.build.outcome == 'failure'
         run: |
           echo "::warning::One or more sections failed; their previous SVGs were kept. See the Build panels log."
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - ".github/workflows/profile-dashboard.yml"
+
+
+
+
+
