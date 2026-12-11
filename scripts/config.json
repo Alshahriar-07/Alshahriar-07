@@ -78,11 +78,6 @@
       "icon_source": "github.com/Alshahriar-07/COLUM/blob/main/assets/icon-256.png"
     }
   ],
-  "more_builds_candidates": [
-    "INTLLM",
-    "Dorkey",
-    "Seed-Mail"
-  ],
   "capabilities": [
     {
       "id": "plan",

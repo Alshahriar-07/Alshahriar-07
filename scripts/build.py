@@ -59,10 +59,13 @@ def streaks(weeks: list) -> tuple[int, int]:
 
 
 def card_height(p: dict, mobile: bool) -> int:
-    pad = 14 if mobile else 20
+    pad = 12 if mobile else 20
     width = (panels.CARD_MW if mobile else panels.CARD_W) - 2 * pad
-    n = min(3, max(1, len(wrap(p["description"], 10.5 if mobile else 12.5, width))))
-    return (74 if mobile else 92) + (14 if mobile else 17) * (n - 1) + (34 if mobile else 38)
+    if mobile:  # compact: two description lines at most
+        n = min(2, max(1, len(wrap(p["description"], 11, width))))
+        return int(56 + 14.5 * n + 10)
+    n = min(3, max(1, len(wrap(p["description"], 12.5, width))))
+    return 92 + 17 * (n - 1) + 38
 
 
 class Builder:
@@ -170,6 +173,11 @@ class Builder:
     # ------------------------------------------------------------- run
     def run(self):
         cfg = self.cfg
+        if not self.offline and not self.gh.authed:
+            log.error("No GitHub token: set GH_TOKEN (or GITHUB_TOKEN). Contributions need "
+                      "GraphQL and activity needs the Search API; unauthenticated REST is also "
+                      "rate-limited, so the build would produce N/A. Nothing was written.")
+            return 2
         if len(cfg["projects"]) > 5:
             log.error("the hero constellation has 5 slots but config.json lists %d projects; "
                       "add slots in scripts/panels.py or remove projects", len(cfg["projects"]))
@@ -199,8 +207,8 @@ class Builder:
         self.emit("capabilities", lambda m: panels.capabilities(cfg, self.index(), m))
         self.emit("stack", lambda m: panels.stack(cfg, self.icons, self.index(), m))
 
-        # projects: two per row, every card in a row shares one height so the
-        # card edges stay straight, and the row is completed with a filler.
+        # projects: two per row, every card in the whole grid shares one height
+        # so the edges stay straight, and the row is completed with a filler.
         self.emit("projects-band", lambda m: panels.band(self.index(), "Projects",
                                                         f"{len(cfg['projects'])} shipped", m))
         metas = {}
@@ -220,41 +228,21 @@ class Builder:
                 col = 0
         if col:  # last row has one card: fill the empty slot
             slots.append(None)
+        h = {m: max(card_height(x, m) for x in projs) for m in (False, True)}
         for pair_start in range(0, len(slots), 2):
             pair = slots[pair_start:pair_start + 2]
-            h = {m: max(card_height(x, m) for x in pair if x is not None) for m in (False, True)}
             for c, p in enumerate(pair):
                 if p is None:
                     self.emit("project-filler",
-                              lambda m, hh=h, c=c: panels.project_filler(filler_text, m, c, hh[m]),
+                              lambda m, c=c: panels.project_filler(filler_text, m, c, h[m]),
                               repos is not None)
                 else:
                     self.emit(f"project-{p['key']}",
-                              lambda m, p=p, c=c, hh=h: panels.project_card(p, metas[p["key"]], m, c, hh[m]),
+                              lambda m, p=p, c=c: panels.project_card(p, metas[p["key"]], m, c, h[m]),
                               repos is not None)
 
-        # more builds: only repos that exist, are public and not forks
-        more = []
-        for name in cfg.get("more_builds_candidates", []):
-            r = by_name.get(name.lower())
-            if r and not r["fork"]:
-                more.append({"name": r["name"], "full_name": r["full_name"], "description": r["description"],
-                             "language": r["language"], "url": r["html_url"]})
-            elif repos is not None:
-                log.warning("more builds: %s not found as a public non-fork repo; skipped", name)
-        self.stats["more_builds"] = [m["name"] for m in more]
-        if more:
-            self.emit("builds-band", lambda m: panels.band(self.index(), "More builds", "", m),
-                      repos is not None)
-            for b in more:
-                self.emit(f"build-{b['name'].lower()}",
-                          lambda m, b=b: panels.build_row(b, m), repos is not None)
-
         # contributions
-        res = self.section("contributions", self.fetch_calendar) if self.gh.authed else None
-        if not self.gh.authed and "contributions" not in self.failed:
-            log.error("contributions: no token, GraphQL skipped (set GH_TOKEN or GITHUB_TOKEN)")
-            self.failed.append("contributions")
+        res = self.section("contributions", self.fetch_calendar)
         cal, cstats = res if res else (None, {})
         self.stats["contributions"] = cstats or None
         self.emit("contributions", lambda m: panels.contributions(cal, cstats, self.index(), m), bool(res))
@@ -319,7 +307,7 @@ class Builder:
 
         (OUT / "stats.json").write_text(json.dumps(self.stats, indent=2, sort_keys=True) + "\n",
                                         encoding="utf-8")
-        self.write_readme(a, cstats, langs, more)
+        self.write_readme(hs, a, cstats, langs, metas, rows)
         log.info("all sections built")
         return 0
 
@@ -342,14 +330,14 @@ class Builder:
 
     # ------------------------------------------------------------ readme
     def pic(self, name: str, alt: str, width: str = "100%") -> str:
-        # align="left" floats the image: inline images sit on the text baseline
-        # and leave a full line-height seam (24px) between slices, floats do not.
+        # align="top" keeps slices on one line box without the baseline gap that
+        # creates a seam between consecutive images.
         return (f'<picture><source media="(max-width:600px)" '
                 f'srcset="assets/generated/{name}-mobile.svg">'
-                f'<img src="assets/generated/{name}.svg" width="{width}" align="left" alt="{alt}">'
+                f'<img src="assets/generated/{name}.svg" width="{width}" align="top" alt="{alt}">'
                 f'</picture>')
 
-    def write_readme(self, a, cstats, langs, more):
+    def write_readme(self, hs, a, cstats, langs, metas, rows):
         if self.offline:
             return
         readme = REPO / "README.md"
@@ -359,41 +347,22 @@ class Builder:
             shutil.copy2(readme, backup)
             log.info("backed up original README to %s", backup.name)
 
-        total = sum(b for _, b in langs) if langs else 0
-        lang_alt = ("Languages by bytes: " + ", ".join(f"{n} {b / total * 100:.1f}%" for n, b in langs[:6])
-                    if total else "Languages by bytes")
-        contrib_alt = (f"Contributions in the last 12 months: {fmt_int(cstats.get('total'))}; current streak "
-                       f"{fmt_int(cstats.get('current_streak'))} days; longest {fmt_int(cstats.get('longest_streak'))} days")
-        act_alt = (f"Activity: {fmt_int(a['public_repos'])} public repos, {fmt_int(a['stars'])} stars received, "
-                   f"{fmt_int(a['forks'])} forks, {fmt_int(a['commits'])} public commits, {fmt_int(a['prs'])} pull "
-                   f"requests, {fmt_int(a['issues'])} issues")
-
         # every tag is adjacent: no whitespace, so the slices read as one card
-        card = [self.pic("hero", "I turn ideas into shipped software. AI-assisted engineering, "
-                                 "multi-agent workflows, premium UI/UX."),
-                self.pic("capabilities", "Capabilities: plan, orchestrate multiple AI agents, build with vibe "
-                                         "coding, design premium UI/UX, ship with testing and deployment"),
-                self.pic("stack", "Tech stack: " + "; ".join(
-                    f"{g['group']}: {', '.join(g['items'])}" for g in self.cfg["stack"])),
-                self.pic("projects-band", f"Projects: {len(self.cfg['projects'])} shipped")]
-        slots = [p["key"] for p in self.cfg["projects"]]
-        if len(slots) % 2:
-            slots.append(None)
-        for p in self.cfg["projects"]:
+        card = [self.pic("hero", panels.hero_alt(self.cfg, hs)),
+                self.pic("capabilities", panels.capabilities_alt(self.cfg)),
+                self.pic("stack", panels.stack_alt(self.cfg)),
+                self.pic("projects-band", panels.projects_band_alt(self.cfg))]
+        projs = self.cfg["projects"]
+        for p in projs:
             card.append(f'<a href="https://github.com/{self.user}/{p["repo"]}">'
-                        f'{self.pic("project-" + p["key"], p["name"] + ": " + p["description"], "50%")}</a>')
-        if slots and slots[-1] is None:
-            card.append(self.pic("project-filler",
-                                 f"More builds and every repository on github.com/{self.user}", "50%"))
-        if more:
-            card.append(self.pic("builds-band", "More builds"))
-            for m in more:
-                card.append(f'<a href="{m["url"]}">'
-                            f'{self.pic("build-" + m["name"].lower(), m["name"] + ": " + (m["description"] or ""))}'
-                            f'</a>')
-        card += [self.pic("contributions", contrib_alt),
-                 self.pic("languages", lang_alt),
-                 self.pic("activity", act_alt)]
+                        f'{self.pic("project-" + p["key"], panels.project_alt(p, metas[p["key"]]), "50%")}</a>')
+        if len(projs) % 2:
+            filler = f"More builds and every repository on github.com/{self.user}"
+            card.append(f'<a href="https://github.com/{self.user}?tab=repositories">'
+                        f'{self.pic("project-filler", filler, "50%")}</a>')
+        card += [self.pic("contributions", panels.contributions_alt(cstats)),
+                 self.pic("languages", panels.languages_alt(langs)),
+                 self.pic("activity", panels.activity_alt(a, rows))]
         tpl = (SCRIPTS / "readme_template.md").read_text(encoding="utf-8")
         readme.write_text(tpl.replace("{{CARD}}", "".join(card)), encoding="utf-8")
         log.info("README.md regenerated")

@@ -33,7 +33,7 @@
       }
     ],
     "totals": {
-      "commits": 291,
+      "commits": 600,
       "contrib_all": 862,
       "contrib_all_partial": false,
       "contrib_year": 760,
@@ -48,7 +48,7 @@
     "all_time": 862,
     "all_time_partial": false,
     "current_streak": 2,
-    "longest_streak": 28,
+    "longest_streak": 26,
     "total": 760
   },
   "languages": {
@@ -81,11 +81,6 @@
     },
     "partial_repos": []
   },
-  "more_builds": [
-    "INTLLM",
-    "Dorkey",
-    "Seed-Mail"
-  ],
   "repos_counted": [
     "BTC-CHART-ANALIST",
     "COLUM",

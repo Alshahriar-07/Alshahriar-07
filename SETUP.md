@@ -32,9 +32,10 @@ Never commit a token.
 ## Local preview
 ```
 pip install -r scripts/requirements.txt
-GH_TOKEN=<read-only token> python scripts/build.py   # real data (GraphQL needs a token)
+GH_TOKEN=<read-only token> python scripts/build.py   # required for real data
 python scripts/build.py --offline                    # design slices only, into .preview/
 ```
+A token is required: contributions use GraphQL, activity uses Search, and unauthenticated REST is rate-limited. Without `GH_TOKEN`/`GITHUB_TOKEN` the build now stops before writing anything instead of publishing `N/A`.
 Exit codes: `0` built, `1` a slice failed but its previous file was kept, `2` a
 slice has no file at all.
 

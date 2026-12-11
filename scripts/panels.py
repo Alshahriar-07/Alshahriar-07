@@ -64,6 +64,10 @@ def band(index: str, title: str, readout: str, mobile: bool = False) -> str:
     return d.render()
 
 
+def projects_band_alt(cfg: dict) -> str:
+    return f"Projects: {len(cfg['projects'])} shipped"
+
+
 # ------------------------------------------------------------------- hero
 HERO_D = dict(cx=636, cy=188, h=384,
               nodes=[(270, 126, 78, 0), (340, 150, 88, 0), (55, 146, 72, 1),
@@ -92,20 +96,28 @@ def _tile(d: Doc, cx: float, cy: float, size: float, icon: Path, label: str,
     d.add("</g>")
 
 
+def _hero_readout(cfg: dict, hs: dict) -> str:
+    lines = [f"{len(cfg['projects'])} projects"]
+    if hs.get("public_repos") is not None:
+        lines.append(f"{hs['public_repos']} public repos")
+    if hs.get("last_push"):
+        lines.append(f"last push {hs['last_push']}")
+    return " \u00b7 ".join(lines)
+
+
+def hero_alt(cfg: dict, hs: dict) -> str:
+    return ("I turn ideas into shipped software. "
+            + cfg.get("tagline", "") + ". " + _hero_readout(cfg, hs) + ". Constellation: "
+            + ", ".join(p["name"] for p in cfg["projects"]) + ".")
+
+
 def hero(cfg: dict, hs: dict, mobile: bool = False) -> str:
     projects = cfg["projects"]
     geo = HERO_M if mobile else HERO_D
     w, h, pad = (MW, geo["h"], MPAD) if mobile else (W, geo["h"], PAD)
     cx, cy = geo["cx"], geo["cy"]
-    lines = [f"{len(projects)} projects"]
-    if hs.get("public_repos") is not None:
-        lines.append(f"{hs['public_repos']} public repos")
-    if hs.get("last_push"):
-        lines.append(f"last push {hs['last_push']}")
-    readout = " \u00b7 ".join(lines)
-    desc = ("Hero. Headline: I turn ideas into shipped software. "
-            + cfg.get("tagline", "") + ". " + readout + ". Constellation: "
-            + ", ".join(p["name"] for p in projects) + ".")
+    readout = _hero_readout(cfg, hs)
+    desc = hero_alt(cfg, hs)
     d = Doc(w, h, "I turn ideas into shipped software.", desc)
     _frame(d, "top")
     d.add('<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">'
@@ -174,10 +186,17 @@ def hero(cfg: dict, hs: dict, mobile: bool = False) -> str:
 
 
 # ----------------------------------------------------------- capabilities
+def capabilities_alt(cfg: dict) -> str:
+    def phrase(lines: list[str]) -> str:
+        return " ".join(lines).replace(",,", ",").replace(" ,", ",")
+    return ("Capabilities pipeline: " + "; ".join(
+        f"{c['title']}: {phrase(c['lines'])}" for c in cfg["capabilities"]) +
+        ". Design carries extra weight.")
+
+
 def capabilities(cfg: dict, index: str, mobile: bool = False) -> str:
     caps = cfg["capabilities"]
-    desc = ("Capabilities pipeline: " + "; ".join(
-        f"{c['title']}: {', '.join(c['lines'])}" for c in caps) + ". Design carries extra weight.")
+    desc = capabilities_alt(cfg)
     period = 6.5
     if mobile:
         return _cap_mobile(caps, desc, period, index)
@@ -298,9 +317,14 @@ def _chip(d: Doc, x, y, name, icons):
     return w
 
 
+def stack_alt(cfg: dict) -> str:
+    return "Tech stack. " + " ".join(
+        f"{g['group']}: {', '.join(g['items'])}." for g in cfg["stack"])
+
+
 def stack(cfg: dict, icons: dict, index: str, mobile: bool = False) -> str:
     groups = cfg["stack"]
-    desc = "Tech stack. " + " ".join(f"{g['group']}: {', '.join(g['items'])}." for g in groups)
+    desc = stack_alt(cfg)
     w = MW if mobile else W
     pad = MPAD if mobile else PAD
     label_w = 0 if mobile else 150
@@ -377,30 +401,40 @@ def _card_meta(meta: dict):
     return " \u00b7 ".join(bits) or meta.get("full_name", "")
 
 
+def project_alt(p: dict, meta: dict) -> str:
+    return f"{p['name']}: {p['description']} {_card_meta(meta)}."
+
+
 def project_card(p: dict, meta: dict, mobile: bool, col: int, height: int) -> str:
-    pad = 14 if mobile else 20
+    pad = 12 if mobile else 20
     w = CARD_MW if mobile else CARD_W
-    icon = 36 if mobile else 52
-    d = Doc(w, height, p["name"], f"{p['name']}: {p['description']} {_card_meta(meta)}.")
+    icon = 30 if mobile else 52
+    d = Doc(w, height, p["name"], project_alt(p, meta))
     _card_frame(d, col)
-    d.add(f'<rect x="{pad}" y="{pad}" width="{icon}" height="{icon}" rx="{10 if mobile else 13}" '
+    d.add(f'<rect x="{pad}" y="{pad}" width="{icon}" height="{icon}" rx="{9 if mobile else 13}" '
           f'fill="{C["base"]}" stroke="{C["border"]}"/>')
     ip = max(3, icon // 10)
     d.add(f'<image x="{pad + ip}" y="{pad + ip}" width="{icon - 2 * ip}" height="{icon - 2 * ip}" '
           f'preserveAspectRatio="xMidYMid meet" href="{png_data_uri(ROOT / p["icon"])}"/>')
-    tx = pad + icon + (12 if mobile else 16)
-    name_size = 13 if mobile else 16.5
+    tx = pad + icon + (10 if mobile else 16)
+    name_size = 13.5 if mobile else 16.5
     d.text(tx, pad + (14 if mobile else 17), p["name"], name_size, "sans-semi", spacing=-0.3)
-    host = (p.get("live") or f"github.com/{meta['full_name']}").split("//")[-1].rstrip("/")
-    host = _fit(host, 8.5 if mobile else 9.5, w - tx - pad)
-    d.text(tx, pad + (30 if mobile else 36), host, 8.5 if mobile else 9.5, "mono", C["text2"])
-    y = (74 if mobile else 92)
-    for ln in _clamp(p["description"], 10.5 if mobile else 12.5, w - 2 * pad, 3):
-        d.text(pad, y, ln, 10.5 if mobile else 12.5, "sans", C["text2"])
-        y += 14 if mobile else 17
-    meta_txt = _fit(_card_meta(meta), 8.5 if mobile else 9.5, w - 2 * pad)
-    d.text(pad, height - (11 if mobile else 14), meta_txt, 8.5 if mobile else 9.5,
-           "mono", C["muted"])
+    if mobile:
+        # compact card: icon + name + two readable description lines, no meta
+        y = 56
+        for ln in _clamp(p["description"], 11, w - 2 * pad, 2):
+            d.text(pad, y, ln, 11, "sans", C["text2"])
+            y += 14.5
+    else:
+        host = (p.get("live") or f"github.com/{meta['full_name']}").split("//")[-1].rstrip("/")
+        host = _fit(host, 9.5, w - tx - pad)
+        d.text(tx, pad + 36, host, 9.5, "mono", C["text2"])
+        y = 92
+        for ln in _clamp(p["description"], 12.5, w - 2 * pad, 3):
+            d.text(pad, y, ln, 12.5, "sans", C["text2"])
+            y += 17
+        meta_txt = _fit(_card_meta(meta), 9.5, w - 2 * pad)
+        d.text(pad, height - 14, meta_txt, 9.5, "mono", C["muted"])
     return d.render()
 
 
@@ -408,7 +442,7 @@ def project_filler(text: str, mobile: bool, col: int, height: int) -> str:
     w = CARD_MW if mobile else CARD_W
     d = Doc(w, height, "More on GitHub", text)
     _card_frame(d, col)
-    pad = 14 if mobile else 20
+    pad = 12 if mobile else 20
     lines = wrap(text, 10 if mobile else 11, w - 2 * pad, "mono")
     ty = height / 2 - (len(lines) - 1) * 7
     for ln in lines:
@@ -430,11 +464,16 @@ def build_row(b: dict, mobile: bool = False) -> str:
 
 
 # ---------------------------------------------------------- contributions
+def contributions_alt(stats: dict) -> str:
+    total, cur, lng = stats.get("total"), stats.get("current_streak"), stats.get("longest_streak")
+    return (f"Contributions, last 12 months: {fmt_int(total)}; current streak {fmt_int(cur)} days; "
+            f"longest streak {fmt_int(lng)} days. May include private contributions.")
+
+
 def contributions(cal: dict | None, stats: dict, index: str, mobile: bool = False) -> str:
     w, pad = (MW, MPAD) if mobile else (W, PAD)
     total, cur, lng = stats.get("total"), stats.get("current_streak"), stats.get("longest_streak")
-    desc = (f"Contributions, last 12 months: {fmt_int(total)}; current streak {fmt_int(cur)} days; "
-            f"longest streak {fmt_int(lng)} days. May include private contributions.")
+    desc = contributions_alt(stats)
     step, cell, gx = (7.1, 5.8, pad) if mobile else (14.6, 11.6, 62)
     spark_y, spark_h = (62, 26) if mobile else (66, 30)
     gy = spark_y + spark_h + 22
@@ -505,14 +544,24 @@ def contributions(cal: dict | None, stats: dict, index: str, mobile: bool = Fals
 SHADES = ["#FFFFFF", "#D4D4D8", "#A1A1AA", "#71717A", "#52525B", "#3F3F46"]
 
 
+def languages_alt(langs) -> str:
+    total = sum(b for _, b in langs) if langs else 0
+    if not total:
+        return "Languages by bytes."
+    shown = list(langs[:12])
+    if len(langs) > 12:
+        shown.append((f"Other ({len(langs) - 12})", sum(b for _, b in langs[12:])))
+    return ("Languages by bytes across public non-fork repositories: " + "; ".join(
+        f"{n} {b / total * 100:.1f}% ({fmt_bytes(b)})" for n, b in shown) + ".")
+
+
 def languages(langs, note: str, index: str, mobile: bool = False) -> str:
     w, pad = (MW, MPAD) if mobile else (W, PAD)
     total = sum(b for _, b in langs) if langs else 0
     shown = list(langs[:12]) if langs else []
     if langs and len(langs) > 12:
         shown.append((f"Other ({len(langs) - 12})", sum(b for _, b in langs[12:])))
-    desc = ("Languages by bytes across public non-fork repositories: " + "; ".join(
-        f"{n} {b / total * 100:.1f}% ({fmt_bytes(b)})" for n, b in shown) + ".") if total else "Languages."
+    desc = languages_alt(langs)
     row = 24
     note_lines = wrap(note, 10, w - 2 * pad, "mono")
     ty = 100
@@ -549,8 +598,8 @@ def languages(langs, note: str, index: str, mobile: bool = False) -> str:
 
 
 # ---------------------------------------------------------------- activity
-def activity(a: dict, rows: list[dict], index: str, mobile: bool = False) -> str:
-    tiles = [
+def _activity_tiles(a: dict) -> list:
+    return [
         ("public repos", a.get("public_repos"), "public"),
         ("stars received", a.get("stars"), "non-fork repos"),
         ("forks received", a.get("forks"), "non-fork repos"),
@@ -561,9 +610,22 @@ def activity(a: dict, rows: list[dict], index: str, mobile: bool = False) -> str
          "may include private" + (", partial" if a.get("contrib_all_partial") else "")),
         ("contributions, 12 months", a.get("contrib_year"), "may include private"),
     ]
-    desc = ("Activity. " + "; ".join(f"{t}: {fmt_int(v)} ({n})" for t, v, n in tiles) + ". Projects: "
-            + "; ".join(f"{r['name']} {fmt_int(r['commits'])} commits by me, {fmt_int(r['stars'])} stars, "
+
+
+def activity_alt(a: dict, rows: list[dict]) -> str:
+    tiles = _activity_tiles(a)
+
+    def stars(n):
+        return f"{fmt_int(n)} star" + ("" if n == 1 else "s")
+
+    return ("Activity. " + "; ".join(f"{t}: {fmt_int(v)} ({n})" for t, v, n in tiles) + ". Projects: "
+            + "; ".join(f"{r['name']} {fmt_int(r['commits'])} commits by me, {stars(r['stars'])}, "
                         f"last push {r['pushed'] or 'N/A'}" for r in rows) + ".")
+
+
+def activity(a: dict, rows: list[dict], index: str, mobile: bool = False) -> str:
+    tiles = _activity_tiles(a)
+    desc = activity_alt(a, rows)
     w, pad = (MW, MPAD) if mobile else (W, PAD)
     cols = 2 if mobile else 4
     cw = (w - 2 * pad) / cols
