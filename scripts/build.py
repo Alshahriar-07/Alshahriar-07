@@ -85,7 +85,7 @@ class Builder:
 
     # ------------------------------------------------------------ output
     def index(self) -> str:
-        n = f"0{self.num}"
+        n = f"{self.num:02d}"
         self.num += 1
         return n
 
@@ -203,15 +203,22 @@ class Builder:
             pushes = [r["pushed_at"][:10] for r in own if r.get("pushed_at")]
             hs = {"public_repos": sum(1 for r in repos if not r.get("private")),
                   "last_push": max(pushes) if pushes else None}
+
+        def emit_index(name: str, svg_fn, ok: bool = True):
+            """emit() renders desktop and mobile separately; resolve the section
+            number once so both variants carry the same index."""
+            idx = self.index()
+            self.emit(name, lambda m: svg_fn(idx, m), ok)
+
         self.emit("hero", lambda m: panels.hero(cfg, hs, m), repos is not None)
         self.emit("contact", lambda m: panels.contact(m))
-        self.emit("capabilities", lambda m: panels.capabilities(cfg, self.index(), m))
-        self.emit("stack", lambda m: panels.stack(cfg, self.icons, self.index(), m))
+        emit_index("capabilities", lambda i, m: panels.capabilities(cfg, i, m))
+        emit_index("stack", lambda i, m: panels.stack(cfg, self.icons, i, m))
 
         # projects: two per row, every card in the whole grid shares one height
         # so the edges stay straight, and the row is completed with a filler.
-        self.emit("projects-band", lambda m: panels.band(self.index(), "Projects",
-                                                        f"{len(cfg['projects'])} shipped", m))
+        emit_index("projects-band", lambda i, m: panels.band(i, "Projects",
+                                                            f"{len(cfg['projects'])} shipped", m))
         metas = {}
         for p in cfg["projects"]:
             r = by_name.get(p["repo"].lower())
@@ -246,7 +253,7 @@ class Builder:
         res = self.section("contributions", self.fetch_calendar)
         cal, cstats = res if res else (None, {})
         self.stats["contributions"] = cstats or None
-        self.emit("contributions", lambda m: panels.contributions(cal, cstats, self.index(), m), bool(res))
+        emit_index("contributions", lambda i, m: panels.contributions(cal, cstats, i, m), bool(res))
 
         # languages
         langs, partial = (None, [])
@@ -259,7 +266,7 @@ class Builder:
         if partial:
             note += f" Partial: {len(partial)} repo(s) returned no data."
         self.stats["languages"] = {"bytes": dict(langs) if langs else None, "partial_repos": partial}
-        self.emit("languages", lambda m: panels.languages(langs, note, self.index(), m), bool(langs))
+        emit_index("languages", lambda i, m: panels.languages(langs, note, i, m), bool(langs))
 
         # activity
         user = self.section("user", lambda: self.gh.get(f"/users/{self.user}")) if repos is not None else None
@@ -293,7 +300,7 @@ class Builder:
                 log.error("activity: %s missing; the panel will not be rewritten", k)
                 self.failed.append("activity")
         ok_activity = not any(k != "contrib_all_partial" and v is None for k, v in a.items())
-        self.emit("activity", lambda m: panels.activity(a, rows, self.index(), m), ok_activity)
+        emit_index("activity", lambda i, m: panels.activity(a, rows, i, m), ok_activity)
 
         self.report(a, langs, rows, cstats)
         if self.failed or self.missing:
