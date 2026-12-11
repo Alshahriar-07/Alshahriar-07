@@ -1,11 +1,7 @@
 {
   "username": "Alshahriar-07",
   "profile_repo": "Alshahriar-07",
-  "headline": [
-    "I turn ideas into",
-    "shipped software."
-  ],
-  "tagline": "AI-assisted engineering · multi-agent workflows · premium UI/UX",
+  "headline": "I turn ideas into software products.",
   "projects": [
     {
       "key": "owlguard",
@@ -24,14 +20,14 @@
     {
       "key": "seedcode-cli",
       "repo": "seedcode-cli",
-      "name": "Seed Code CLI",
+      "name": "SeedCode CLI",
       "description": "Terminal AI coding agent that reads your project, plans, edits real files, runs commands and reports what it did.",
       "tags": [
         "Python",
         "CLI",
         "AI agent"
       ],
-      "live": null,
+      "live": "https://seedcode-cli.vercel.app/",
       "icon": "data/icon_seedcode-cli.png",
       "icon_source": "github.com/Alshahriar-07/seedcode-cli/blob/main/assets/logo.png"
     },
@@ -76,53 +72,46 @@
       "live": null,
       "icon": "data/icon_colum.png",
       "icon_source": "github.com/Alshahriar-07/COLUM/blob/main/assets/icon-256.png"
+    },
+    {
+      "key": "premiumclock",
+      "repo": "premium-CLock",
+      "name": "Premium Clock",
+      "kind": "Rainmeter Skin",
+      "description": "A minimal futuristic two-line Rainmeter clock: hours on top, minutes below, on a transparent background.",
+      "tags": [
+        "Rainmeter",
+        "Skin"
+      ],
+      "live": "https://premiumclock-rmskin.vercel.app/",
+      "icon": "data/icon_premiumclock.png",
+      "icon_source": "github.com/Alshahriar-07/premium-CLock/blob/main/web/favicon.svg"
     }
   ],
-  "capabilities": [
+  "workflow": [
     {
-      "id": "plan",
+      "title": "Problem",
+      "description": "I identify real-world problems worth solving."
+    },
+    {
+      "title": "Idea",
+      "description": "I explore solutions and turn problems into product ideas."
+    },
+    {
       "title": "Plan",
-      "lines": [
-        "Requirements",
-        "Architecture",
-        "Milestones"
-      ]
+      "description": "I define requirements, features, architecture and execution plans."
     },
     {
-      "id": "orchestrate",
-      "title": "Orchestrate",
-      "lines": [
-        "Multiple AI agents",
-        "Roles, coordination",
-        "Output review"
-      ]
+      "title": "Engineer",
+      "description": "I direct the engineering process and use AI to write the code."
     },
     {
-      "id": "build",
-      "title": "Build",
-      "lines": [
-        "Vibe coding",
-        "Ideas into real,",
-        "working software"
-      ]
+      "title": "Test",
+      "description": "I test functionality, identify issues, debug and improve the product."
     },
     {
-      "id": "design",
-      "title": "Design",
-      "lines": [
-        "Premium UI/UX,",
-        "even in AI-built apps"
-      ],
-      "focus": true
-    },
-    {
-      "id": "ship",
-      "title": "Ship",
-      "lines": [
-        "Testing, debugging",
-        "Deployment",
-        "Iteration"
-      ]
+      "title": "Deploy",
+      "description": "I deploy the finished product and make it available to real users."
     }
   ],
   "stack": [

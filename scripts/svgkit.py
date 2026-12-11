@@ -30,6 +30,7 @@ FAMILY = {  # css family, weight, fallback stack
 C = {
     "base": "#050505", "card": "#0D0D0D", "raised": "#111111", "border": "#222222",
     "text": "#FFFFFF", "text2": "#A1A1AA", "muted": "#71717A",
+    "accent": "#3FB950",
 }
 RADIUS = 14
 EASE = "cubic-bezier(.22,.61,.36,1)"
@@ -68,7 +69,7 @@ def wrap(s: str, size: float, max_w: float, font: str = "sans") -> list[str]:
 
 
 def fmt_int(n) -> str:
-    return "N/A" if n is None else f"{n:,}"
+    return "\u2014" if n is None else f"{n:,}"
 
 
 def fmt_bytes(n: int) -> str:

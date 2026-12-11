@@ -81,14 +81,8 @@ class Builder:
         self.missing: list[str] = []
         self.expected: list[str] = []
         self.stats: dict = {"user": self.user, "sources": {}}
-        self.num = 2  # hero carries no header, so sections start at 02
 
     # ------------------------------------------------------------ output
-    def index(self) -> str:
-        n = f"{self.num:02d}"
-        self.num += 1
-        return n
-
     def emit(self, name: str, svg_fn, ok: bool = True):
         """Render desktop + mobile. `ok=False` keeps the last good files and
         never writes a placeholder."""
@@ -178,10 +172,6 @@ class Builder:
                       "GraphQL and activity needs the Search API; unauthenticated REST is also "
                       "rate-limited, so the build would produce N/A. Nothing was written.")
             return 2
-        if len(cfg["projects"]) > 5:
-            log.error("the hero constellation has 5 slots but config.json lists %d projects; "
-                      "add slots in scripts/panels.py or remove projects", len(cfg["projects"]))
-            return 2
         for p in cfg["projects"]:
             icon = SCRIPTS / p["icon"]
             if not icon.exists():
@@ -202,23 +192,19 @@ class Builder:
         if repos is not None:
             pushes = [r["pushed_at"][:10] for r in own if r.get("pushed_at")]
             hs = {"public_repos": sum(1 for r in repos if not r.get("private")),
+                  "projects": len(own),
                   "last_push": max(pushes) if pushes else None}
+            self.stats["project_count"] = len(own)
 
-        def emit_index(name: str, svg_fn, ok: bool = True):
-            """emit() renders desktop and mobile separately; resolve the section
-            number once so both variants carry the same index."""
-            idx = self.index()
-            self.emit(name, lambda m: svg_fn(idx, m), ok)
-
-        self.emit("hero", lambda m: panels.hero(cfg, hs, m), repos is not None)
+        self.emit("hero", lambda m: panels.hero(cfg, hs, m),
+                  repos is not None and len(own) > 0)
         self.emit("contact", lambda m: panels.contact(m))
-        emit_index("capabilities", lambda i, m: panels.capabilities(cfg, i, m))
-        emit_index("stack", lambda i, m: panels.stack(cfg, self.icons, i, m))
+        self.emit("workflow", lambda m: panels.workflow(cfg, m))
+        self.emit("stack", lambda m: panels.stack(cfg, self.icons, m))
 
         # projects: two per row, every card in the whole grid shares one height
-        # so the edges stay straight, and the row is completed with a filler.
-        emit_index("projects-band", lambda i, m: panels.band(i, "Projects",
-                                                            f"{len(cfg['projects'])} shipped", m))
+        # so the edges stay straight. Six projects fill three complete rows.
+        self.emit("projects-band", lambda m: panels.band("Featured Projects", m))
         metas = {}
         for p in cfg["projects"]:
             r = by_name.get(p["repo"].lower())
@@ -227,33 +213,24 @@ class Builder:
                                "language": r["language"] if r else None,
                                "pushed": r["pushed_at"][:10] if r and r.get("pushed_at") else None}
         projs = cfg["projects"]
-        filler_text = f"More builds and every repository on github.com/{self.user}"
-        slots, col = [], 0
-        for p in projs:
-            slots.append(p)
-            col += 1
-            if col == 2:
-                col = 0
-        if col:  # last row has one card: fill the empty slot
-            slots.append(None)
         h = {m: max(card_height(x, m) for x in projs) for m in (False, True)}
-        for pair_start in range(0, len(slots), 2):
-            pair = slots[pair_start:pair_start + 2]
-            for c, p in enumerate(pair):
-                if p is None:
-                    self.emit("project-filler",
-                              lambda m, c=c: panels.project_filler(filler_text, m, c, h[m]),
-                              repos is not None)
-                else:
-                    self.emit(f"project-{p['key']}",
-                              lambda m, p=p, c=c: panels.project_card(p, metas[p["key"]], m, c, h[m]),
-                              repos is not None)
+        for idx, p in enumerate(projs):
+            c = idx % 2
+            r = by_name.get(p["repo"].lower())
+            ok = repos is not None and r is not None
+            if repos is not None and r is None:
+                log.error("project %s: repository %s was not found; keeping the last good card",
+                          p["name"], p["repo"])
+                self.failed.append(f"project-{p['key']}")
+            self.emit(f"project-{p['key']}",
+                      lambda m, p=p, c=c: panels.project_card(p, metas[p["key"]], m, c, h[m]),
+                      ok)
 
         # contributions
         res = self.section("contributions", self.fetch_calendar)
         cal, cstats = res if res else (None, {})
         self.stats["contributions"] = cstats or None
-        emit_index("contributions", lambda i, m: panels.contributions(cal, cstats, i, m), bool(res))
+        self.emit("contributions", lambda m: panels.contributions(cal, cstats, m), bool(res))
 
         # languages
         langs, partial = (None, [])
@@ -261,12 +238,8 @@ class Builder:
             out = self.section("languages", lambda: self.fetch_languages(own))
             if out:
                 langs, partial = out
-        note = (f"{len(own)} public non-fork repos, archived included, profile repo excluded. "
-                "Percentages computed from summed bytes (Languages API).")
-        if partial:
-            note += f" Partial: {len(partial)} repo(s) returned no data."
         self.stats["languages"] = {"bytes": dict(langs) if langs else None, "partial_repos": partial}
-        emit_index("languages", lambda i, m: panels.languages(langs, note, i, m), bool(langs))
+        self.emit("languages", lambda m: panels.languages(langs, m), bool(langs))
 
         # activity
         user = self.section("user", lambda: self.gh.get(f"/users/{self.user}")) if repos is not None else None
@@ -300,7 +273,7 @@ class Builder:
                 log.error("activity: %s missing; the panel will not be rewritten", k)
                 self.failed.append("activity")
         ok_activity = not any(k != "contrib_all_partial" and v is None for k, v in a.items())
-        emit_index("activity", lambda i, m: panels.activity(a, rows, i, m), ok_activity)
+        self.emit("activity", lambda m: panels.activity(a, rows, m), ok_activity)
 
         self.report(a, langs, rows, cstats)
         if self.failed or self.missing:
@@ -358,17 +331,13 @@ class Builder:
         # every tag is adjacent: no whitespace, so the slices read as one card
         card = [self.pic("hero", panels.hero_alt(self.cfg, hs)),
                 f'<a href="{panels.CONTACT_URL}">{self.pic("contact", panels.contact_alt())}</a>',
-                self.pic("capabilities", panels.capabilities_alt(self.cfg)),
+                self.pic("workflow", panels.workflow_alt(self.cfg)),
                 self.pic("stack", panels.stack_alt(self.cfg)),
-                self.pic("projects-band", panels.projects_band_alt(self.cfg))]
-        projs = self.cfg["projects"]
-        for p in projs:
-            card.append(f'<a href="https://github.com/{self.user}/{p["repo"]}">'
+                self.pic("projects-band", panels.band_alt("Featured Projects", self.cfg))]
+        for p in self.cfg["projects"]:
+            dest = p.get("live") or f"https://github.com/{self.user}/{p['repo']}"
+            card.append(f'<a href="{dest}">'
                         f'{self.pic("project-" + p["key"], panels.project_alt(p, metas[p["key"]]), "50%")}</a>')
-        if len(projs) % 2:
-            filler = f"More builds and every repository on github.com/{self.user}"
-            card.append(f'<a href="https://github.com/{self.user}?tab=repositories">'
-                        f'{self.pic("project-filler", filler, "50%")}</a>')
         card += [self.pic("contributions", panels.contributions_alt(cstats)),
                  self.pic("languages", panels.languages_alt(langs)),
                  self.pic("activity", panels.activity_alt(a, rows))]
