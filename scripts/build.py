@@ -322,21 +322,39 @@ class Builder:
             shutil.copy2(readme, backup)
             log.info("backed up original README to %s", backup.name)
 
-        # every tag is adjacent: no whitespace, so the slices read as one card
-        card = [self.pic("hero", panels.hero_alt(self.cfg, hs)),
-                f'<a href="{panels.CONTACT_URL}">{self.pic("contact", panels.contact_alt())}</a>',
-                self.pic("workflow", panels.workflow_alt(self.cfg)),
-                self.pic("stack", panels.stack_alt(self.cfg)),
-                self.pic("projects-band", panels.band_alt("Featured Projects", self.cfg))]
-        for p in self.cfg["projects"]:
-            dest = p.get("live") or f"https://github.com/{self.user}/{p['repo']}"
-            card.append(f'<a href="{dest}">'
-                        f'{self.pic("project-" + p["key"], panels.project_alt(p, metas[p["key"]]), "50%")}</a>')
-        card += [self.pic("contributions", panels.contributions_alt(cstats)),
-                 self.pic("languages", panels.languages_alt(langs)),
-                 self.pic("activity", panels.activity_alt(a, rows))]
+        # One block per section. Inside a block every tag is adjacent (no
+        # whitespace), so images stack cleanly without seams.
+        hero = self.pic("hero", panels.hero_alt(self.cfg, hs))
+        contact = (f'<a href="{panels.CONTACT_URL}">'
+                   f'{self.pic("contact", panels.contact_alt())}</a>')
+        projects_head = self.pic("projects-band",
+                                 panels.band_alt("Featured Projects", self.cfg))
+        rows_html = []
+        projs = self.cfg["projects"]
+        for i in range(0, len(projs), 2):
+            cells = []
+            for p in projs[i:i + 2]:
+                dest = p.get("live") or f"https://github.com/{self.user}/{p['repo']}"
+                pic = self.pic("project-" + p["key"],
+                               panels.project_alt(p, metas[p["key"]]), "50%")
+                cells.append(f'<a href="{dest}">{pic}</a>')
+            rows_html.append('<p align="center">' + "".join(cells) + '</p>')
+        stats = (self.pic("contributions", panels.contributions_alt(cstats))
+                 + self.pic("languages", panels.languages_alt(langs))
+                 + self.pic("activity", panels.activity_alt(a, rows)))
+        blocks = {
+            "HERO": hero,
+            "CONTACT": contact,
+            "PROJECTS_HEAD": projects_head,
+            "PROJECT_ROWS": "\n".join(rows_html),
+            "WORKFLOW": self.pic("workflow", panels.workflow_alt(self.cfg)),
+            "STACK": self.pic("stack", panels.stack_alt(self.cfg)),
+            "STATS": stats,
+        }
         tpl = (SCRIPTS / "readme_template.md").read_text(encoding="utf-8")
-        readme.write_text(tpl.replace("{{CARD}}", "".join(card)), encoding="utf-8")
+        for key, html in blocks.items():
+            tpl = tpl.replace("{{" + key + "}}", html)
+        readme.write_text(tpl, encoding="utf-8")
         log.info("README.md regenerated")
 
 

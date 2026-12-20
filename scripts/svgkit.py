@@ -16,31 +16,36 @@ from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent
 FONTS = {
-    "sans": ROOT / "fonts" / "geist-sans-latin-400-normal.woff2",
-    "sans-semi": ROOT / "fonts" / "geist-sans-latin-600-normal.woff2",
-    "mono": ROOT / "fonts" / "geist-mono-latin-400-normal.woff2",
-    "display": ROOT / "fonts" / "InstrumentSerif-Regular.ttf",
-    "display-i": ROOT / "fonts" / "InstrumentSerif-Italic.ttf",
+    "sans": ROOT / "fonts" / "manrope-latin-400-normal.woff2",
+    "sans-semi": ROOT / "fonts" / "manrope-latin-600-normal.woff2",
+    "mono": ROOT / "fonts" / "jetbrains-mono-latin-400-normal.woff2",
+    "display": ROOT / "fonts" / "fraunces-latin-600-normal.woff2",
+    "display-i": ROOT / "fonts" / "fraunces-latin-600-italic.woff2",
 }
 FAMILY = {  # css family, weight, fallback stack
-    "sans": ("GS", 400, "Geist, Inter, 'Segoe UI', Helvetica, Arial, sans-serif"),
-    "sans-semi": ("GS", 600, "Geist, Inter, 'Segoe UI', Helvetica, Arial, sans-serif"),
-    "mono": ("GM", 400, "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
-    "display": ("IS", 400, "'Instrument Serif', Georgia, 'Times New Roman', serif"),
-    "display-i": ("ISI", 400, "'Instrument Serif', Georgia, 'Times New Roman', serif"),
+    "sans": ("MN", 400, "Manrope, Inter, 'Segoe UI', Helvetica, Arial, sans-serif"),
+    "sans-semi": ("MN", 600, "Manrope, Inter, 'Segoe UI', Helvetica, Arial, sans-serif"),
+    "mono": ("JBM", 400, "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
+    "display": ("FR", 600, "Fraunces, Georgia, 'Times New Roman', serif"),
+    "display-i": ("FRI", 600, "Fraunces, Georgia, 'Times New Roman', serif"),
 }
 
-# Design tokens: warm paper, ink, and one persimmon accent.
+# Four-colour system on a golden-ratio split: paper 60%, ink 27%,
+# ember 10%, pine 3%. Hue separation follows the golden angle (~137.5 deg).
+# Every other value is a tint or mix of these four colours.
+PALETTE = {"paper": "#F7F3EA", "ink": "#17140F", "ember": "#D94A18", "pine": "#1E6B5B"}
 C = {
-    "base": "#F4F0E6", "card": "#FCFAF5", "raised": "#F3EEE2", "tile": "#FFFFFF",
-    "border": "#E2DBCB", "border2": "#CFC6B3",
-    "text": "#17140F", "text2": "#544E43", "muted": "#736B5E",
-    "accent": "#D94A18", "accent-ink": "#B03D12", "accent-soft": "#F9E6DA",
-    "ink": "#17140F", "paper": "#F8F5EE",
+    "base": "#F4F0E6", "card": "#FBF8F3", "raised": "#EBE7DE", "tile": "#FDFBF9",
+    "border": "#DAD6CE", "border2": "#C1BDB5",
+    "text": "#17140F", "text2": "#56524C", "muted": "#63605A",
+    "accent": "#D94A18", "accent-ink": "#B64016", "accent-soft": "#F3DBCD",
+    "pine": "#1E6B5B", "pine-ink": "#1D5B4D", "pine-soft": "#D9E0D6",
+    "ink": "#17140F", "paper": "#F7F3EA",
 }
 RADIUS = 18
 EASE = "cubic-bezier(.22,.61,.36,1)"
-LEVELS = ["#EFEADD", "#F6D2BE", "#EFA985", "#E3794D", "#CE4517"]  # contribution intensity
+# Contribution intensity: paper tinted with ember.
+LEVELS = ["#E8E5DC", "#F0CAB8", "#E9A487", "#E17953", "#D94A18"]
 
 log = logging.getLogger("svg")
 

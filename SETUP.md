@@ -56,7 +56,7 @@ slice has no file at all.
 | Stars / forks received | Sum over public non-fork repos |
 
 ## Credits
-Tech icons: Simple Icons (CC0, see `scripts/data/SIMPLE_ICONS_LICENSE.md`).
-Fonts: Geist, Geist Mono and Instrument Serif (SIL OFL, see `scripts/fonts/GEIST_LICENSE.txt` and `scripts/fonts/INSTRUMENT_SERIF_LICENSE.txt`), embedded as subsets.
+Tech icons: Simple Icons (CC0, see `scripts/data/SIMPLE_ICONS_LICENSE.md`). Interface icons: Lucide (ISC, see `scripts/data/LUCIDE_LICENSE.txt`), stored in `scripts/data/ui_icons.json`.
+Fonts: Fraunces, Manrope and JetBrains Mono (SIL OFL, see `scripts/fonts/FRAUNCES_LICENSE.txt`, `scripts/fonts/MANROPE_LICENSE.txt` and `scripts/fonts/JETBRAINS_MONO_LICENSE.txt`), embedded as subsets.
 Project icons: taken from each project's own repo (`assets/icon.png` / `assets/logo.png`; `assets/icon-256.png` for COLUM). A project whose icon file is missing fails the build instead of being dropped.
 Tools with an official Simple Icons mark show it; practices and tools without one (for example VPS, Groq API, API Integration, Prompt Engineering) show a text chip.
