@@ -19,7 +19,7 @@
     },
     {
       "key": "seedcode-cli",
-      "repo": "seedcode-cli",
+      "repo": "SeedCode-Cli-2",
       "name": "SeedCode CLI",
       "description": "Terminal AI coding agent that reads your project, plans, edits real files, runs commands and reports what it did.",
       "tags": [

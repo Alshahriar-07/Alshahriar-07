@@ -515,7 +515,7 @@ def _project_meta(d: Doc, x: float, y: float, meta: dict, kind: str, max_x: floa
     if meta.get("pushed"):
         items.append(("clock", meta["pushed"]))
     if not items:
-        items = [(None, meta.get("full_name", ""))]
+        items = [(None, meta.get("host") or meta.get("full_name", ""))]
     cur = x
     for ic, s in items:
         size = 10.5
