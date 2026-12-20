@@ -202,7 +202,9 @@ class Builder:
         metas = {}
         for p in cfg["projects"]:
             r = by_name.get(p["repo"].lower())
+            host = (p.get("live") or f"github.com/{self.user}/{p['repo']}").split("//")[-1].rstrip("/")
             metas[p["key"]] = {"full_name": f"{self.user}/{p['repo']}",
+                               "host": host,
                                "stars": r["stargazers_count"] if r else None,
                                "language": r["language"] if r else None,
                                "pushed": r["pushed_at"][:10] if r and r.get("pushed_at") else None}
@@ -211,11 +213,13 @@ class Builder:
         for idx, p in enumerate(projs):
             c = idx % 2
             r = by_name.get(p["repo"].lower())
-            ok = repos is not None and r is not None
+            # A project whose repo is private or renamed still has a live site, so
+            # keep its card and show what the config knows. Only a failed repo
+            # list stops the whole grid (nothing can be trusted then).
+            ok = repos is not None
             if repos is not None and r is None:
-                log.error("project %s: repository %s was not found; keeping the last good card",
-                          p["name"], p["repo"])
-                self.failed.append(f"project-{p['key']}")
+                log.warning("project %s: repository %s is not public; card keeps the live link "
+                            "and config data", p["name"], p["repo"])
             self.emit(f"project-{p['key']}",
                       lambda m, p=p, c=c: panels.project_card(p, metas[p["key"]], m, c, h[m]),
                       ok)
