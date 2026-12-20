@@ -19,22 +19,28 @@ FONTS = {
     "sans": ROOT / "fonts" / "geist-sans-latin-400-normal.woff2",
     "sans-semi": ROOT / "fonts" / "geist-sans-latin-600-normal.woff2",
     "mono": ROOT / "fonts" / "geist-mono-latin-400-normal.woff2",
+    "display": ROOT / "fonts" / "InstrumentSerif-Regular.ttf",
+    "display-i": ROOT / "fonts" / "InstrumentSerif-Italic.ttf",
 }
 FAMILY = {  # css family, weight, fallback stack
     "sans": ("GS", 400, "Geist, Inter, 'Segoe UI', Helvetica, Arial, sans-serif"),
     "sans-semi": ("GS", 600, "Geist, Inter, 'Segoe UI', Helvetica, Arial, sans-serif"),
     "mono": ("GM", 400, "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"),
+    "display": ("IS", 400, "'Instrument Serif', Georgia, 'Times New Roman', serif"),
+    "display-i": ("ISI", 400, "'Instrument Serif', Georgia, 'Times New Roman', serif"),
 }
 
-# Design tokens (from the brief)
+# Design tokens: warm paper, ink, and one persimmon accent.
 C = {
-    "base": "#050505", "card": "#0D0D0D", "raised": "#111111", "border": "#222222",
-    "text": "#FFFFFF", "text2": "#A1A1AA", "muted": "#71717A",
-    "accent": "#3FB950",
+    "base": "#F4F0E6", "card": "#FCFAF5", "raised": "#F3EEE2", "tile": "#FFFFFF",
+    "border": "#E2DBCB", "border2": "#CFC6B3",
+    "text": "#17140F", "text2": "#544E43", "muted": "#736B5E",
+    "accent": "#D94A18", "accent-ink": "#B03D12", "accent-soft": "#F9E6DA",
+    "ink": "#17140F", "paper": "#F8F5EE",
 }
-RADIUS = 14
+RADIUS = 18
 EASE = "cubic-bezier(.22,.61,.36,1)"
-LEVELS = ["#161616", "#3F3F46", "#71717A", "#A1A1AA", "#FFFFFF"]  # contribution intensity
+LEVELS = ["#EFEADD", "#F6D2BE", "#EFA985", "#E3794D", "#CE4517"]  # contribution intensity
 
 log = logging.getLogger("svg")
 
@@ -113,6 +119,24 @@ class Doc:
     def text(self, x, y, s, size=13, font="sans", fill=C["text"], anchor="start",
              spacing=0.0, extra="", cls=""):
         self.add(self.text_markup(x, y, s, size, font, fill, anchor, spacing, extra, cls))
+
+    def rich(self, x, y, segments, size=13, font="sans", anchor="start",
+             spacing=0.0, extra="", cls=""):
+        """One text run with inline colour changes (keeps kerning intact).
+        `segments` is a list of (text, fill)."""
+        plain = "".join(t for t, _ in segments)
+        self.chars.setdefault(font, set()).update(plain)
+        fam, weight, stack = FAMILY[font]
+        attrs = (f'x="{x:.1f}" y="{y:.1f}" font-family="{fam}, {escape(stack)}" '
+                 f'font-weight="{weight}" font-size="{size}"')
+        if anchor != "start":
+            attrs += f' text-anchor="{anchor}"'
+        if spacing:
+            attrs += f' letter-spacing="{spacing}"'
+        if cls:
+            attrs += f' class="{cls}"'
+        inner = "".join(f'<tspan fill="{fill}">{escape(t)}</tspan>' for t, fill in segments)
+        self.add(f"<text {attrs} {extra}>{inner}</text>")
 
     def panel(self, x=0.5, y=0.5, w=None, h=None, r=RADIUS, fill=C["card"], stroke=C["border"]):
         w = (self.w - 1) if w is None else w

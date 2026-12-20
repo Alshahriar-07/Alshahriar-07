@@ -57,6 +57,6 @@ slice has no file at all.
 
 ## Credits
 Tech icons: Simple Icons (CC0, see `scripts/data/SIMPLE_ICONS_LICENSE.md`).
-Font: Geist and Geist Mono (SIL OFL, see `scripts/fonts/GEIST_LICENSE.txt`), embedded as subsets.
+Fonts: Geist, Geist Mono and Instrument Serif (SIL OFL, see `scripts/fonts/GEIST_LICENSE.txt` and `scripts/fonts/INSTRUMENT_SERIF_LICENSE.txt`), embedded as subsets.
 Project icons: taken from each project's own repo (`assets/icon.png` / `assets/logo.png`; `assets/icon-256.png` for COLUM). A project whose icon file is missing fails the build instead of being dropped.
 Tools with an official Simple Icons mark show it; practices and tools without one (for example VPS, Groq API, API Integration, Prompt Engineering) show a text chip.

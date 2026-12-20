@@ -24,7 +24,7 @@ from pathlib import Path
 
 import panels
 from github_api import GitHub, GitHubError
-from svgkit import fmt_int, wrap, write_svg
+from svgkit import fmt_int, write_svg
 
 SCRIPTS = Path(__file__).resolve().parent
 REPO = SCRIPTS.parent
@@ -59,13 +59,7 @@ def streaks(weeks: list) -> tuple[int, int]:
 
 
 def card_height(p: dict, mobile: bool) -> int:
-    pad = 12 if mobile else 20
-    width = (panels.CARD_MW if mobile else panels.CARD_W) - 2 * pad
-    if mobile:  # compact: two description lines at most
-        n = min(2, max(1, len(wrap(p["description"], 11, width))))
-        return int(56 + 14.5 * n + 10)
-    n = min(3, max(1, len(wrap(p["description"], 12.5, width))))
-    return 92 + 17 * (n - 1) + 38
+    return panels.project_height(p, mobile)
 
 
 class Builder:
