@@ -39,23 +39,23 @@
       }
     ],
     "totals": {
-      "commits": 977,
-      "contrib_all": 1723,
+      "commits": 998,
+      "contrib_all": 1748,
       "contrib_all_partial": false,
-      "contrib_year": 1604,
-      "forks": 1,
+      "contrib_year": 1629,
+      "forks": 2,
       "issues": 1,
       "prs": 14,
-      "public_repos": 55,
-      "stars": 8
+      "public_repos": 57,
+      "stars": 10
     }
   },
   "contributions": {
-    "all_time": 1723,
+    "all_time": 1748,
     "all_time_partial": false,
-    "current_streak": 0,
+    "current_streak": 2,
     "longest_streak": 28,
-    "total": 1604
+    "total": 1629
   },
   "languages": {
     "bytes": {
@@ -65,16 +65,16 @@
       "C#": 148595,
       "C++": 503674,
       "CMake": 18938,
-      "CSS": 1727071,
+      "CSS": 1771840,
       "DIGITAL Command Language": 5687,
       "DTrace": 5113,
       "Dockerfile": 4237,
       "Go": 125375,
       "Go Template": 132497,
-      "HTML": 18747587,
+      "HTML": 18772589,
       "Inno Setup": 21606,
       "Java": 420566,
-      "JavaScript": 5505462,
+      "JavaScript": 5533160,
       "Kotlin": 10883679,
       "M4": 46625,
       "Makefile": 453576,
@@ -83,20 +83,20 @@
       "Perl": 7569284,
       "PowerShell": 209271,
       "PureBasic": 9112,
-      "Python": 12320989,
+      "Python": 12734515,
       "QML": 752,
       "Raku": 203889,
       "Ruby": 1222,
-      "Rust": 1233196,
+      "Rust": 1234566,
       "Shell": 264191,
       "Swift": 1842766,
       "TeX": 659479,
-      "TypeScript": 3474932,
+      "TypeScript": 3750023,
       "eC": 7476
     },
     "partial_repos": []
   },
-  "project_count": 44,
+  "project_count": 45,
   "repos_counted": [
     "Adiutor",
     "BTC-CHART-ANALIST",
@@ -127,6 +127,7 @@
     "SeedCode-Cli_Public",
     "SeedCode-Web",
     "SeedCode-app",
+    "agent-hat",
     "diamond-rush-minecraft-mod",
     "eagoxTimer",
     "intllm-web",
