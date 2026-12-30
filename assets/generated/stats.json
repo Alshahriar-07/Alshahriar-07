@@ -39,23 +39,23 @@
       }
     ],
     "totals": {
-      "commits": 998,
-      "contrib_all": 1748,
+      "commits": 1010,
+      "contrib_all": 1761,
       "contrib_all_partial": false,
-      "contrib_year": 1629,
+      "contrib_year": 1642,
       "forks": 2,
       "issues": 1,
       "prs": 14,
-      "public_repos": 57,
+      "public_repos": 58,
       "stars": 10
     }
   },
   "contributions": {
-    "all_time": 1748,
+    "all_time": 1761,
     "all_time_partial": false,
     "current_streak": 2,
     "longest_streak": 28,
-    "total": 1629
+    "total": 1642
   },
   "languages": {
     "bytes": {
@@ -81,14 +81,14 @@
       "Mako": 505,
       "PLpgSQL": 87004,
       "Perl": 7569284,
-      "PowerShell": 209271,
+      "PowerShell": 213686,
       "PureBasic": 9112,
-      "Python": 12734515,
+      "Python": 12787561,
       "QML": 752,
       "Raku": 203889,
       "Ruby": 1222,
       "Rust": 1234566,
-      "Shell": 264191,
+      "Shell": 279929,
       "Swift": 1842766,
       "TeX": 659479,
       "TypeScript": 3750023,
@@ -96,7 +96,7 @@
     },
     "partial_repos": []
   },
-  "project_count": 45,
+  "project_count": 46,
   "repos_counted": [
     "Adiutor",
     "BTC-CHART-ANALIST",
@@ -109,6 +109,7 @@
     "Eagox-Studio",
     "Hmouse",
     "INTLLM",
+    "KACS-OS",
     "KBMTI-Beta",
     "LINK-CLI",
     "Mmails",
